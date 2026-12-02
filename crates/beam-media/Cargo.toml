@@ -16,6 +16,8 @@ moxcms = { workspace = true }
 exif = { workspace = true }
 thiserror = { workspace = true }
 log = { workspace = true }
+media-core = { path = "../../../prisM. Engine/crates/media-core" }
+media-video = { path = "../../../prisM. Engine/crates/media-video" }
 
 [dev-dependencies]
 proptest = { workspace = true }

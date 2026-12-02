@@ -2,6 +2,7 @@
 
 pub mod decoder;
 pub mod export;
+pub mod prism_video;
 
 pub use decoder::{
     apply_orientation, apply_orientation_f32, decode_image, decode_raster_image,
