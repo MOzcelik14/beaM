@@ -988,37 +988,42 @@ impl BeamApp {
             }
         };
 
-        // Resolve original photo path
+        // Resolve original photo path strictly within the project directory (prevent path traversal)
         let mut resolved_image_path = None;
-        let direct = PathBuf::from(&sidecar.source_filename);
-        if direct.is_file() {
-            resolved_image_path = Some(direct);
-        } else if let Some(parent) = project_path.parent() {
-            let candidate = parent.join(&sidecar.source_filename);
-            if candidate.is_file() {
-                resolved_image_path = Some(candidate);
-            } else if let Ok(entries) = std::fs::read_dir(parent) {
-                let target_lower = sidecar.source_filename.to_ascii_lowercase();
-                let target_stem = Path::new(&sidecar.source_filename)
-                    .file_stem()
-                    .and_then(|s| s.to_str())
-                    .map(|s| s.to_ascii_lowercase());
+        if !sidecar.source_filename.is_empty() {
+            if let Some(parent) = project_path.parent() {
+                let candidate = parent.join(&sidecar.source_filename);
+                let parent_canon = parent.canonicalize().ok();
+                let candidate_canon = candidate.canonicalize().ok();
+                let stays_inside_parent = match (&parent_canon, &candidate_canon) {
+                    (Some(p), Some(c)) => c.starts_with(p),
+                    _ => false,
+                };
+                if stays_inside_parent && candidate.is_file() {
+                    resolved_image_path = Some(candidate);
+                } else if let Ok(entries) = std::fs::read_dir(parent) {
+                    let target_lower = sidecar.source_filename.to_ascii_lowercase();
+                    let target_stem = Path::new(&sidecar.source_filename)
+                        .file_stem()
+                        .and_then(|s| s.to_str())
+                        .map(|s| s.to_ascii_lowercase());
 
-                for entry in entries.flatten() {
-                    let p = entry.path();
-                    if p.is_file() {
-                        let fname = p.file_name().and_then(|s| s.to_str()).unwrap_or("");
-                        if fname.to_ascii_lowercase() == target_lower {
-                            resolved_image_path = Some(p);
-                            break;
-                        }
-                        if let Some(ref stem) = target_stem {
-                            if let Some(p_stem) = p.file_stem().and_then(|s| s.to_str()) {
-                                if p_stem.to_ascii_lowercase() == *stem
-                                    && beam_library::is_supported_image(&p)
-                                {
-                                    resolved_image_path = Some(p);
-                                    break;
+                    for entry in entries.flatten() {
+                        let p = entry.path();
+                        if p.is_file() {
+                            let fname = p.file_name().and_then(|s| s.to_str()).unwrap_or("");
+                            if fname.to_ascii_lowercase() == target_lower {
+                                resolved_image_path = Some(p);
+                                break;
+                            }
+                            if let Some(ref stem) = target_stem {
+                                if let Some(p_stem) = p.file_stem().and_then(|s| s.to_str()) {
+                                    if p_stem.to_ascii_lowercase() == *stem
+                                        && beam_library::is_supported_image(&p)
+                                    {
+                                        resolved_image_path = Some(p);
+                                        break;
+                                    }
                                 }
                             }
                         }

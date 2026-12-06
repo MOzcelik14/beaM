@@ -1143,6 +1143,18 @@ impl Sidecar {
 
     /// Validates and sanitizes sidecar data, bounding history length and clamping all parameters.
     pub fn validate_and_sanitize(&mut self) {
+        let trimmed_src = self.source_filename.trim();
+        let mut components = Path::new(trimmed_src).components();
+        let is_safe_filename = !trimmed_src.is_empty()
+            && !trimmed_src.starts_with("\\\\")
+            && !trimmed_src.starts_with("//")
+            && !trimmed_src.chars().any(|c| c.is_control() || c == '\0')
+            && matches!(components.next(), Some(std::path::Component::Normal(_)))
+            && components.next().is_none();
+        if !is_safe_filename {
+            self.source_filename.clear();
+        }
+
         self.rating = self.rating.min(5);
         self.edit_stack.validate_and_sanitize();
 
@@ -1674,5 +1686,27 @@ mod tests {
         sc.validate_and_sanitize();
         assert_eq!(sc.snapshots.len(), 50);
         assert_eq!(sc.snapshots[0].stack.exposure.ev, 5.0);
+    }
+
+    #[test]
+    fn test_source_filename_path_traversal_sanitization() {
+        for bad_name in [
+            "../../../etc/passwd",
+            "/etc/passwd",
+            "subdir/photo.arw",
+            "\\\\attacker\\share\\photo.arw",
+            "photo\0.arw",
+        ] {
+            let mut sc = Sidecar::new(bad_name);
+            sc.validate_and_sanitize();
+            assert!(
+                sc.source_filename.is_empty(),
+                "Unsafe source_filename should be cleared: {bad_name}"
+            );
+        }
+
+        let mut valid = Sidecar::new("mountain.ARW");
+        valid.validate_and_sanitize();
+        assert_eq!(valid.source_filename, "mountain.ARW");
     }
 }

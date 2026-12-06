@@ -1257,6 +1257,11 @@ pub fn extract_icc_profile(path: &Path) -> Option<Vec<u8>> {
     if let Ok(format) = image::ImageFormat::from_path(path) {
         image_reader.set_format(format);
     }
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(MAX_IMAGE_DIMENSION);
+    limits.max_image_height = Some(MAX_IMAGE_DIMENSION);
+    limits.max_alloc = Some(MAX_IMAGE_DECODE_ALLOC);
+    image_reader.limits(limits);
     let mut decoder = image_reader
         .with_guessed_format()
         .ok()?
@@ -1480,10 +1485,15 @@ pub fn decode_raster_image(path: &Path) -> Result<DecodedImage> {
         )));
     }
 
+    let float_count = (width as usize)
+        .checked_mul(height as usize)
+        .and_then(|p| p.checked_mul(4))
+        .ok_or_else(|| BeamError::ImageProcessing("Image buffer size overflow".into()))?;
+
     // 4. Convert pixels to normalized f32 RGBA, strictly keeping 16-bit precision when present
     let mut rgba_floats = match dyn_img {
         image::DynamicImage::ImageRgb16(rgb16) => {
-            let mut data = Vec::with_capacity((width * height * 4) as usize);
+            let mut data = Vec::with_capacity(float_count);
             for p in rgb16.pixels() {
                 data.push(p[0] as f32 / 65535.0);
                 data.push(p[1] as f32 / 65535.0);
@@ -1493,7 +1503,7 @@ pub fn decode_raster_image(path: &Path) -> Result<DecodedImage> {
             data
         }
         image::DynamicImage::ImageRgba16(rgba16) => {
-            let mut data = Vec::with_capacity((width * height * 4) as usize);
+            let mut data = Vec::with_capacity(float_count);
             for p in rgba16.pixels() {
                 data.push(p[0] as f32 / 65535.0);
                 data.push(p[1] as f32 / 65535.0);
@@ -1503,7 +1513,7 @@ pub fn decode_raster_image(path: &Path) -> Result<DecodedImage> {
             data
         }
         image::DynamicImage::ImageLuma16(luma16) => {
-            let mut data = Vec::with_capacity((width * height * 4) as usize);
+            let mut data = Vec::with_capacity(float_count);
             for p in luma16.pixels() {
                 let v = p[0] as f32 / 65535.0;
                 data.push(v);
@@ -1514,7 +1524,7 @@ pub fn decode_raster_image(path: &Path) -> Result<DecodedImage> {
             data
         }
         image::DynamicImage::ImageLumaA16(luma_a16) => {
-            let mut data = Vec::with_capacity((width * height * 4) as usize);
+            let mut data = Vec::with_capacity(float_count);
             for p in luma_a16.pixels() {
                 let v = p[0] as f32 / 65535.0;
                 let a = p[1] as f32 / 65535.0;
@@ -1527,7 +1537,7 @@ pub fn decode_raster_image(path: &Path) -> Result<DecodedImage> {
         }
         other => {
             let rgba8 = other.to_rgba8();
-            let mut data = Vec::with_capacity((width * height * 4) as usize);
+            let mut data = Vec::with_capacity(float_count);
             for p in rgba8.pixels() {
                 data.push(p[0] as f32 / 255.0);
                 data.push(p[1] as f32 / 255.0);
