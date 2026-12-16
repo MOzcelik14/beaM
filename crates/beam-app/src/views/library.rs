@@ -273,12 +273,6 @@ fn load_texture_from_path(
     Ok(tex)
 }
 
-/// Helper to draw a modern pill-shaped filter chip.
-#[allow(dead_code)]
-pub fn draw_chip(ui: &mut egui::Ui, selected: bool, text: RichText) -> egui::Response {
-    draw_chip_sized(ui, selected, text, Vec2::new(0.0, 20.0))
-}
-
 /// Helper to draw an exact sized filter chip.
 pub fn draw_chip_sized(
     ui: &mut egui::Ui,

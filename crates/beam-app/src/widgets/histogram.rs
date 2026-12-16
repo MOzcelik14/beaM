@@ -213,14 +213,6 @@ impl HistogramData {
     }
 }
 
-/// Renders the histogram into the given egui UI.
-#[allow(dead_code)]
-pub fn show_histogram(ui: &mut egui::Ui, data: &HistogramData, mode: &mut HistogramMode) {
-    let mut shadow_dummy = false;
-    let mut highlight_dummy = false;
-    show_histogram_with_clipping(ui, data, mode, &mut shadow_dummy, &mut highlight_dummy);
-}
-
 /// Renders the histogram with interactive highlight/shadow clipping warning toggles.
 /// Returns true if either clipping toggle was switched.
 pub fn show_histogram_with_clipping(

@@ -4,12 +4,6 @@ use beam_core::color::generate_tone_curve_lut;
 use beam_core::sidecar::ToneCurvePoint;
 use eframe::egui::{self, Color32, Pos2, Sense, Stroke, Vec2};
 
-/// Renders the tone curve editor with a white curve line. Returns `true` if any point was modified, added, or deleted.
-#[allow(dead_code)]
-pub fn show_tone_curve(ui: &mut egui::Ui, points: &mut Vec<ToneCurvePoint>) -> bool {
-    show_tone_curve_colored(ui, points, Color32::from_rgb(220, 220, 225))
-}
-
 /// Renders the tone curve editor with a custom curve color. Returns `true` if any point was modified, added, or deleted.
 pub fn show_tone_curve_colored(
     ui: &mut egui::Ui,
