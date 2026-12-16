@@ -262,3 +262,35 @@ fn test_wheel_zoom_step_is_bounded_and_proportional() {
         "Fast scroll capped at 1.35x, got {z_fast}"
     );
 }
+
+#[test]
+fn test_welcome_hub_navigation_and_unsaved_guard() {
+    let mut app = create_test_app();
+    app.current_view = AppView::Welcome;
+    assert_eq!(app.current_view, AppView::Welcome);
+
+    // Switching between Welcome and Library works without losing state
+    app.current_view = AppView::Library;
+    assert_eq!(app.current_view, AppView::Library);
+    app.current_view = AppView::Welcome;
+    assert_eq!(app.current_view, AppView::Welcome);
+
+    // Direct-open from Welcome Hub with unsaved edits triggers unsaved confirmation
+    app.current_path = Some(PathBuf::from("/tmp/edited.arw"));
+    app.edit_stack.exposure.ev = 1.25;
+    assert!(app.has_unsaved_changes());
+
+    let next_photo = PathBuf::from("/tmp/recent.arw");
+    app.request_load_file_path(next_photo.clone());
+    assert!(app.show_unsaved_changes_dialog);
+    assert_eq!(
+        app.pending_action,
+        Some(PendingAction::OpenFile(next_photo))
+    );
+
+    // Localization parity for Welcome Hub keys
+    beam_core::set_language(beam_core::Language::Tr);
+    assert_eq!(t!("welcome_heading"), "Fotoğraflarınız, vizyonunuz.");
+    beam_core::set_language(beam_core::Language::En);
+    assert_eq!(t!("welcome_heading"), "Your photographs, your vision.");
+}

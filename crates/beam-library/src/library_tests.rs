@@ -664,3 +664,45 @@ fn test_xmp_sidecar_export_escapes_xml() {
 
     let _ = fs::remove_dir_all(temp_dir);
 }
+
+#[test]
+fn test_recent_photos_and_catalog_counts() {
+    let temp_dir = std::env::temp_dir().join(format!("beam_recent_test_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&temp_dir);
+    fs::create_dir_all(&temp_dir).unwrap();
+    let thumb_dir = temp_dir.join("thumbs");
+    fs::create_dir_all(&thumb_dir).unwrap();
+
+    let db = LibraryDb::open_in_memory().unwrap();
+    assert_eq!(db.catalog_counts().unwrap(), (0, 0));
+    assert!(db.query_recent_photos(10).unwrap().is_empty());
+
+    let f1 = temp_dir.join("a.jpg");
+    let f2 = temp_dir.join("b.jpg");
+    let f3 = temp_dir.join("c.jpg");
+    for f in [&f1, &f2, &f3] {
+        fs::write(f, b"dummy").unwrap();
+    }
+
+    let r1 = db.import_file(&f1, &thumb_dir).unwrap();
+    let r2 = db.import_file(&f2, &thumb_dir).unwrap();
+    let _r3 = db.import_file(&f3, &thumb_dir).unwrap();
+    db.update_rating(r1.id, 5).unwrap();
+    db.update_rating(r2.id, 3).unwrap();
+
+    assert_eq!(db.catalog_counts().unwrap(), (3, 1));
+    let recent = db.query_recent_photos(2).unwrap();
+    assert_eq!(recent.len(), 2);
+
+    let sorted = db
+        .query_photos(&LibraryFilter {
+            sort_by: SortOrder::RecentlyImported,
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(sorted.len(), 3);
+    assert_eq!(sorted[0].file_name, "c.jpg");
+    assert_eq!(sorted[2].file_name, "a.jpg");
+
+    let _ = fs::remove_dir_all(temp_dir);
+}

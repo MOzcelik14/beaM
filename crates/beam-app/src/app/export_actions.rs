@@ -5,6 +5,7 @@ impl BeamApp {
     pub fn open_export_dialog(&mut self) {
         let mut targets = Vec::new();
         match self.current_view {
+            AppView::Welcome => {}
             AppView::Develop => {
                 if let Some(path) = &self.current_path {
                     targets.push((path.clone(), self.edit_stack.clone()));

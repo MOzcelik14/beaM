@@ -630,3 +630,35 @@ library_open_map_cancel = İptal
 
 
 
+
+# Welcome Hub
+view_welcome = Hoş Geldiniz
+menu_view_welcome = Karşılama Merkezi
+library_sort_recently_imported = Son İçe Aktarılanlar
+welcome_studio_tagline = Tahribatsız RAW işleme ve yerel fotoğraf kataloğu
+welcome_eyebrow = FOTOĞRAF ÇALIŞMA ALANI
+welcome_heading = Fotoğraflarınız, vizyonunuz.
+welcome_description = RAW ve raster fotoğraflarınızı Linear Rec.2020 renk uzayında, yan dosya geçmişi ve hızlı yerel SQLite kataloğuyla tahribatsız işleyin.
+welcome_active_session = Etkin oturum: {$name}
+welcome_loading_preview = Önizleme yükleniyor...
+welcome_empty_hero_title = Kataloğunuz hazır
+welcome_empty_hero_desc = Son çekimleri ve önizlemeleri burada görmek için bir fotoğraf klasörü içe aktarın.
+welcome_quick_actions = Hızlı İşlemler
+welcome_action_open_photo = Fotoğraf Aç
+welcome_action_open_photo_desc = Tek bir RAW veya görsel dosyası açın
+welcome_action_browse_library = Kütüphaneye Göz At
+welcome_action_browse_library_desc = Yerel fotoğraf kataloğunuzu keşfedin
+welcome_action_import_folder = Klasör İçe Aktar
+welcome_action_import_folder_desc = Klasörü tarayıp SQLite kataloğuna ekleyin
+welcome_action_last_location = Son Konumu Aç
+welcome_no_last_location = Daha önce açılmış klasör yok
+welcome_folder_missing = Eksik: {$name}
+welcome_recent_photos = Son Fotoğraflar
+welcome_view_all = Tümünü gör
+welcome_recent_empty_title = Henüz son fotoğraf yok
+welcome_recent_empty_desc = Son fotoğrafları görmek için ilk RAW veya JPEG klasörünüzü içe aktarın.
+welcome_collections = Koleksiyonlar ve Kısayollar
+welcome_col_all = Tüm Fotoğraflar
+welcome_col_recent = Son İçe Aktarılanlar
+welcome_col_five_star = Beş Yıldızlı Fotoğraflar
+welcome_no_bookmarks = Henüz yer imi eklenmiş klasör yok

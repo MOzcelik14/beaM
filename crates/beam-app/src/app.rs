@@ -9,6 +9,7 @@ mod project_io;
 use crate::views::library::{
     show_library_view, LibraryAction, LibraryViewState, ThumbnailRequest, ThumbnailStatus,
 };
+use crate::views::welcome::{show_welcome_view, WelcomeAction, WelcomeContext};
 use crate::widgets::color_wheel::show_color_wheel;
 use crate::widgets::crop::show_crop_overlay;
 use crate::widgets::curve::show_tone_curve_colored;
@@ -36,6 +37,7 @@ use std::thread;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppView {
+    Welcome,
     Library,
     Develop,
 }
@@ -523,7 +525,7 @@ impl BeamApp {
         }
 
         let mut app = Self {
-            current_view: AppView::Library,
+            current_view: AppView::Welcome,
             library_db,
             library_state,
             thumbnail_cache_dir,
@@ -1169,6 +1171,11 @@ impl eframe::App for BeamApp {
                     ui.menu_button(t!("menu_view"), |ui| {
                         ui.selectable_value(
                             &mut self.current_view,
+                            AppView::Welcome,
+                            t!("menu_view_welcome"),
+                        );
+                        ui.selectable_value(
+                            &mut self.current_view,
                             AppView::Library,
                             t!("menu_view_library"),
                         );
@@ -1254,6 +1261,33 @@ impl eframe::App for BeamApp {
                                 .corner_radius(4.0);
                                 if ui.add(lib_btn).clicked() {
                                     self.current_view = AppView::Library;
+                                }
+
+                                let is_wel = self.current_view == AppView::Welcome;
+                                let (wel_bg, wel_stroke, wel_fg) = if is_wel {
+                                    (
+                                        Color32::from_rgb(44, 37, 26),
+                                        Stroke::new(1.0, Color32::from_rgb(138, 108, 58)),
+                                        Color32::from_rgb(214, 168, 92),
+                                    )
+                                } else {
+                                    (
+                                        Color32::TRANSPARENT,
+                                        Stroke::NONE,
+                                        Color32::from_rgb(160, 166, 178),
+                                    )
+                                };
+                                let wel_btn = egui::Button::new(
+                                    RichText::new(t!("view_welcome"))
+                                        .size(11.5)
+                                        .color(wel_fg)
+                                        .strong(),
+                                )
+                                .fill(wel_bg)
+                                .stroke(wel_stroke)
+                                .corner_radius(4.0);
+                                if ui.add(wel_btn).clicked() {
+                                    self.current_view = AppView::Welcome;
                                 }
                             });
                         });
@@ -1573,6 +1607,86 @@ impl eframe::App for BeamApp {
         }
 
         match self.current_view {
+            AppView::Welcome => {
+                let active_photo_name = self
+                    .current_path
+                    .as_ref()
+                    .and_then(|p| p.file_name())
+                    .and_then(|n| n.to_str());
+                let wctx = WelcomeContext {
+                    language: self.app_config.language,
+                    last_folder: self.app_config.last_opened_folder.as_deref(),
+                    has_active_edit: self.current_image.is_some(),
+                    active_photo_name,
+                    is_importing: self.library_state.is_importing,
+                };
+                let action =
+                    show_welcome_view(ui, &wctx, &mut self.library_state, &self.library_db);
+                if !self.library_state.pending_thumbnail_requests.is_empty() {
+                    let reqs = std::mem::take(&mut self.library_state.pending_thumbnail_requests);
+                    self.queue_thumbnail_requests(reqs);
+                }
+                match action {
+                    WelcomeAction::OpenPhotoDialog => self.request_open_file_dialog(),
+                    WelcomeAction::BrowseLibrary => self.current_view = AppView::Library,
+                    WelcomeAction::ImportFolderDialog => self.request_import_folder_dialog(),
+                    WelcomeAction::OpenLastLocation(folder) => {
+                        self.browse_folder(folder);
+                        self.current_view = AppView::Library;
+                    }
+                    WelcomeAction::OpenRecentPhoto(path) => self.request_load_file_path(path),
+                    WelcomeAction::OpenAllPhotographs => {
+                        self.library_state.active_folder = None;
+                        self.library_state.filter = beam_library::LibraryFilter::default();
+                        self.library_state.needs_refresh = true;
+                        self.current_view = AppView::Library;
+                    }
+                    WelcomeAction::OpenRecentlyImported => {
+                        self.library_state.active_folder = None;
+                        self.library_state.filter = beam_library::LibraryFilter {
+                            sort_by: beam_library::SortOrder::RecentlyImported,
+                            ..Default::default()
+                        };
+                        self.library_state.needs_refresh = true;
+                        self.current_view = AppView::Library;
+                    }
+                    WelcomeAction::OpenFiveStar => {
+                        self.library_state.active_folder = None;
+                        self.library_state.filter = beam_library::LibraryFilter {
+                            min_rating: 5,
+                            ..Default::default()
+                        };
+                        self.library_state.needs_refresh = true;
+                        self.current_view = AppView::Library;
+                    }
+                    WelcomeAction::OpenSmartCollection(sc) => {
+                        self.library_state.active_folder = None;
+                        self.library_state.filter = beam_library::LibraryFilter {
+                            min_rating: sc.min_rating,
+                            color_label: sc.color_label,
+                            file_type: sc.file_type,
+                            search_query: sc.search_query,
+                            tag: sc.tag,
+                            ..Default::default()
+                        };
+                        self.library_state.needs_refresh = true;
+                        self.current_view = AppView::Library;
+                    }
+                    WelcomeAction::OpenBookmarkedFolder(folder) => {
+                        self.browse_folder(folder);
+                        self.current_view = AppView::Library;
+                    }
+                    WelcomeAction::OpenSettings => {
+                        self.show_settings = true;
+                    }
+                    WelcomeAction::ChangeLanguage(lang) => {
+                        self.app_config.language = lang;
+                        set_language(lang);
+                        let _ = self.app_config.save();
+                    }
+                    WelcomeAction::None => {}
+                }
+            }
             AppView::Library => {
                 let action = show_library_view(ui, &mut self.library_state, &self.library_db);
                 if !self.library_state.pending_thumbnail_requests.is_empty() {
@@ -1719,6 +1833,9 @@ impl eframe::App for BeamApp {
                     LibraryAction::DeleteVirtualCopy(copy_id) => {
                         let _ = self.library_db.delete_virtual_copy(copy_id);
                         self.library_state.needs_refresh = true;
+                    }
+                    LibraryAction::OpenWelcomeHub => {
+                        self.current_view = AppView::Welcome;
                     }
                     LibraryAction::None => {}
                 }

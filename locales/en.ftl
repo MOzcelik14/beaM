@@ -630,3 +630,35 @@ library_open_map_cancel = Cancel
 
 
 
+
+# Welcome Hub
+view_welcome = Welcome
+menu_view_welcome = Welcome Hub
+library_sort_recently_imported = Recently Imported
+welcome_studio_tagline = Non-destructive RAW development & local photography catalog
+welcome_eyebrow = PHOTOGRAPHY WORKSPACE
+welcome_heading = Your photographs, your vision.
+welcome_description = Develop RAW and raster photographs non-destructively in Linear Rec.2020 color space with sidecar history and a fast local SQLite catalog.
+welcome_active_session = Active session: {$name}
+welcome_loading_preview = Loading preview...
+welcome_empty_hero_title = Your catalog is ready
+welcome_empty_hero_desc = Import a folder of photographs to see recent captures and previews here.
+welcome_quick_actions = Quick Actions
+welcome_action_open_photo = Open Photo
+welcome_action_open_photo_desc = Open an individual RAW or image file
+welcome_action_browse_library = Browse Library
+welcome_action_browse_library_desc = Explore your local photo catalog
+welcome_action_import_folder = Import Folder
+welcome_action_import_folder_desc = Scan and index a folder into SQLite
+welcome_action_last_location = Open Last Location
+welcome_no_last_location = No previous folder opened
+welcome_folder_missing = Missing: {$name}
+welcome_recent_photos = Recent Photographs
+welcome_view_all = View all
+welcome_recent_empty_title = No recent photographs yet
+welcome_recent_empty_desc = Import your first folder of RAW or JPEG images to populate recent photographs.
+welcome_collections = Collections & Shortcuts
+welcome_col_all = All Photographs
+welcome_col_recent = Recently Imported
+welcome_col_five_star = Five-Star Photographs
+welcome_no_bookmarks = No bookmarked folders yet

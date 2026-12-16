@@ -49,6 +49,7 @@ pub enum LibraryAction {
     CreateVirtualCopy(i64),
     OpenVirtualCopy(PathBuf, PathBuf),
     DeleteVirtualCopy(i64),
+    OpenWelcomeHub,
 }
 
 /// System places (Home, Pictures, Desktop, Downloads) for quick navigation
@@ -154,6 +155,9 @@ pub struct LibraryViewState {
     pub last_tether_scan: Option<std::time::Instant>,
     pub last_watch_fingerprint: Option<(Option<std::time::SystemTime>, usize)>,
     pub pending_map_url: Option<String>,
+    pub recent_photos: Vec<PhotoRecord>,
+    pub total_catalog_count: usize,
+    pub five_star_count: usize,
 }
 
 impl Default for LibraryViewState {
@@ -189,6 +193,9 @@ impl Default for LibraryViewState {
             last_tether_scan: None,
             last_watch_fingerprint: None,
             pending_map_url: None,
+            recent_photos: Vec::new(),
+            total_catalog_count: 0,
+            five_star_count: 0,
         }
     }
 }
@@ -235,6 +242,10 @@ impl LibraryViewState {
                 HashSet::new()
             };
             self.photos = photos;
+            self.recent_photos = db.query_recent_photos(12).unwrap_or_default();
+            let (total_count, five_star) = db.catalog_counts().unwrap_or((self.photos.len(), 0));
+            self.total_catalog_count = total_count;
+            self.five_star_count = five_star;
             self.available_tags = db.list_all_tags().unwrap_or_default();
             self.smart_collections = db.list_smart_collections().unwrap_or_default();
             self.cached_tags_photo_id = None;
@@ -409,6 +420,17 @@ pub fn show_library_view(
                         .corner_radius(4.0);
                         if ui.add(btn).clicked() {
                             action = LibraryAction::SelectFolderDialog;
+                        }
+                        let hub_btn = egui::Button::new(
+                            RichText::new(t!("view_welcome"))
+                                .size(11.0)
+                                .color(Color32::from_rgb(214, 168, 92)),
+                        )
+                        .fill(Color32::from_rgb(30, 27, 22))
+                        .stroke(Stroke::new(1.0, Color32::from_rgb(72, 58, 36)))
+                        .corner_radius(4.0);
+                        if ui.add(hub_btn).clicked() {
+                            action = LibraryAction::OpenWelcomeHub;
                         }
                     });
                 });
@@ -1032,6 +1054,13 @@ pub fn show_library_view(
                                 &mut state.filter.sort_by,
                                 SortOrder::DateTakenAsc,
                                 t!(SortOrder::DateTakenAsc.translation_key()),
+                            )
+                            .changed();
+                        changed |= ui
+                            .selectable_value(
+                                &mut state.filter.sort_by,
+                                SortOrder::RecentlyImported,
+                                t!(SortOrder::RecentlyImported.translation_key()),
                             )
                             .changed();
                         changed |= ui

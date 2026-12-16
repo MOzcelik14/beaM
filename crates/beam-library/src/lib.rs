@@ -82,6 +82,7 @@ pub enum SortOrder {
     #[default]
     DateTakenDesc,
     DateTakenAsc,
+    RecentlyImported,
     RatingDesc,
     FileNameAsc,
 }
@@ -91,6 +92,7 @@ impl SortOrder {
         match self {
             Self::DateTakenDesc => "library_sort_date_desc",
             Self::DateTakenAsc => "library_sort_date_asc",
+            Self::RecentlyImported => "library_sort_recently_imported",
             Self::RatingDesc => "library_sort_rating_desc",
             Self::FileNameAsc => "library_sort_filename_asc",
         }
@@ -654,6 +656,7 @@ impl LibraryDb {
         match filter.sort_by {
             SortOrder::DateTakenDesc => sql.push_str(" ORDER BY created_at DESC, id DESC"),
             SortOrder::DateTakenAsc => sql.push_str(" ORDER BY created_at ASC, id ASC"),
+            SortOrder::RecentlyImported => sql.push_str(" ORDER BY id DESC"),
             SortOrder::RatingDesc => sql.push_str(" ORDER BY rating DESC, id DESC"),
             SortOrder::FileNameAsc => sql.push_str(" ORDER BY file_name ASC"),
         }
@@ -691,6 +694,69 @@ impl LibraryDb {
         }
 
         Ok(photos)
+    }
+
+    /// Query the most recently modified or imported photographs across the entire catalog.
+    pub fn query_recent_photos(&self, limit: usize) -> Result<Vec<PhotoRecord>> {
+        if limit == 0 {
+            return Ok(Vec::new());
+        }
+        let mut stmt = self
+            .conn
+            .prepare(
+                r#"
+                SELECT id, file_path, file_name, file_size, created_at, modified_at,
+                       camera_make, camera_model, width, height, rating, color_label,
+                       thumbnail_path, sidecar_path
+                FROM photos
+                ORDER BY COALESCE(modified_at, created_at) DESC, id DESC
+                LIMIT ?1
+                "#,
+            )
+            .map_err(|e| BeamError::Database(e.to_string()))?;
+
+        let rows = stmt
+            .query_map([limit as i64], |row| {
+                let col_label_str: String = row.get(11)?;
+                Ok(PhotoRecord {
+                    id: row.get(0)?,
+                    file_path: row.get(1)?,
+                    file_name: row.get(2)?,
+                    file_size: row.get::<_, i64>(3)? as u64,
+                    created_at: row.get(4)?,
+                    modified_at: row.get(5)?,
+                    camera_make: row.get(6)?,
+                    camera_model: row.get(7)?,
+                    width: row.get::<_, i64>(8)? as u32,
+                    height: row.get::<_, i64>(9)? as u32,
+                    rating: row.get::<_, i64>(10)? as u8,
+                    color_label: ColorLabel::from_str_name(&col_label_str),
+                    thumbnail_path: row.get(12)?,
+                    sidecar_path: row.get(13)?,
+                })
+            })
+            .map_err(|e| BeamError::Database(e.to_string()))?;
+
+        let mut photos = Vec::new();
+        for r in rows {
+            photos.push(r.map_err(|e| BeamError::Database(e.to_string()))?);
+        }
+        Ok(photos)
+    }
+
+    /// Return `(total_photos, five_star_photos)` counts across the catalog.
+    pub fn catalog_counts(&self) -> Result<(usize, usize)> {
+        self.conn
+            .query_row(
+                "SELECT COUNT(*), COALESCE(SUM(CASE WHEN rating >= 5 THEN 1 ELSE 0 END), 0) FROM photos",
+                [],
+                |row| {
+                    let total: i64 = row.get(0)?;
+                    let five_star: i64 = row.get(1)?;
+                    Ok((total.max(0) as usize, five_star.max(0) as usize))
+                },
+            )
+            .map_err(|e| BeamError::Database(e.to_string()))
     }
 
     /// Retrieve a single photo record by its database ID.
