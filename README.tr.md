@@ -127,39 +127,39 @@ Görüntü işleme hattı tamamen Rust ile yazılmıştır. RAW dosyaları haric
 #### Debian / Ubuntu (`.deb`)
 
 ```bash
-sudo dpkg -i beam_2026.12.0_amd64.deb
+sudo dpkg -i beam_2026.12.1_amd64.deb
 sudo apt-get install -f
 ```
 
 #### Fedora / RHEL / openSUSE (`.rpm`)
 
 ```bash
-sudo rpm -i beam-2026.12.0-1.x86_64.rpm
+sudo rpm -i beam-2026.12.1-1.x86_64.rpm
 ```
 
 #### Evrensel Taşınabilir Linux (`.AppImage`)
 
 ```bash
-chmod +x beaM-2026.12.0-x86_64.AppImage
-./beaM-2026.12.0-x86_64.AppImage
+chmod +x beaM-2026.12.1-x86_64.AppImage
+./beaM-2026.12.1-x86_64.AppImage
 ```
 
 #### Taşınabilir Linux Arşivi (`.tar.gz`)
 
 ```bash
-tar -xzf beam-v2026.12.0-linux-x86_64.tar.gz
-./beam-v2026.12.0-linux-x86_64/beam
+tar -xzf beam-v2026.12.1-linux-x86_64.tar.gz
+./beam-v2026.12.1-linux-x86_64/beam
 ```
 
 #### Windows (64-bit)
 
-- **Kurucu (Installer)**: `beaM-v2026.12.0-windows-x86_64-setup.exe` dosyasını indirip çalıştırın. Başlat Menüsü kısayolu, masaüstü simgesi, `.beam` proje ilişkilendirmesi ve kamera RAW dosya ilişkilendirmesi seçenekleri içerir.
-- **Taşınabilir (Portable)**: `beaM-v2026.12.0-windows-x86_64.zip` arşivini açıp `beam.exe` dosyasını doğrudan çalıştırın.
+- **Kurucu (Installer)**: `beaM-v2026.12.1-windows-x86_64-setup.exe` dosyasını indirip çalıştırın. Başlat Menüsü kısayolu, masaüstü simgesi, `.beam` proje ilişkilendirmesi ve kamera RAW dosya ilişkilendirmesi seçenekleri içerir.
+- **Taşınabilir (Portable)**: `beaM-v2026.12.1-windows-x86_64.zip` arşivini açıp `beam.exe` dosyasını doğrudan çalıştırın.
 
 #### macOS (Apple Silicon / arm64)
 
-- **Disk İmajı (`.dmg`)**: `beaM-v2026.12.0-macos-arm64.dmg` dosyasını indirip açın ve `beaM..app` paketini `/Applications` klasörüne sürükleyin.
-- **Taşınabilir Arşiv (`.tar.gz`)**: `beaM-v2026.12.0-macos-arm64.tar.gz` arşivini açıp `./beaM-v2026.12.0-macos-arm64/beam` komutunu çalıştırın.
+- **Disk İmajı (`.dmg`)**: `beaM-v2026.12.1-macos-arm64.dmg` dosyasını indirip açın ve `beaM..app` paketini `/Applications` klasörüne sürükleyin.
+- **Taşınabilir Arşiv (`.tar.gz`)**: `beaM-v2026.12.1-macos-arm64.tar.gz` arşivini açıp `./beaM-v2026.12.1-macos-arm64/beam` komutunu çalıştırın.
 
 ### Kaynaktan Derleme
 
@@ -301,7 +301,7 @@ flowchart LR
 - **v1.1.0**: İşleme hattı doğruluğu, bellek güvenliği sertleştirmesi ve güvenlik denetimi düzeltmeleri.
 - **v1.2.0**: ICC profilli gerçek 16-bit GPU TIFF dışa aktarma, manuel lens ve perspektif düzeltme, Gam Dışı uyarılı Yumuşak Prova ve Odak Vurgulama, Waveform/RGB Parade/Vectorscope, Fırça/Parlaklık/Renk Aralığı maskeleri, Kamera Profilleri, Anlık Görüntüler, Etiketler, Akıllı Koleksiyonlar, IPTC/XMP meta verileri, GPS bağlantıları, Kopya Tespiti ve Klasör İzleme (Otomatik İçe Aktar).
 - **v1.2.5 - v1.2.6**: Yerel 5x5 kenar koruyucu Akıllı Gürültü Azaltma, Otomatik Gökyüzü ve Otomatik Konu sezgisel maskeleri, CLI Eklenti Mimarisi ve Kütüphane yerleşim düzeltmeleri.
-- **v1.2.9 - v2026.12.0**: GPU `Rgba16Float` yedekleme, decode öncesi RAW boyut sınırları, SHA-256 eklenti onayı, `cargo-deny` tedarik zinciri sertleştirmesi, CalVer geçişi, orantılı fare tekerleği yakınlaştırması, `.beam` path-traversal & decode-sınır koruması ve `beam-app` modülerleştirmesi.
+- **v1.2.9 - v2026.12.1**: GPU `Rgba16Float` yedekleme, decode öncesi RAW boyut sınırları, SHA-256 eklenti onayı, `cargo-deny` tedarik zinciri sertleştirmesi, CalVer geçişi, orantılı fare tekerleği yakınlaştırması, `.beam` path-traversal & decode-sınır koruması, `beam-app` modülerleştirmesi ve Fotoğrafçılık Karşılama Merkezi (Welcome Hub).
 
 ### Planlanan Yönelim
 

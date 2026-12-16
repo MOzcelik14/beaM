@@ -50,6 +50,11 @@
     <mediatype>image/x-adobe-dng</mediatype>
   </provides>
   <releases>
+    <release version="2026.12.1" date="2026-12-16">
+      <description>
+        <p>beaM. 2026.12.1: Photography Welcome Hub with catalog-backed recent photographs, quick actions, collection shortcuts, and bilingual EN/TR support.</p>
+      </description>
+    </release>
     <release version="2026.12.0" date="2026-12-16">
       <description>
         <p>beaM. 2026.12.0: .beam project path-traversal &amp; image decode bounds hardening, beam-app modularization, dead-code cleanup, and updated Cargo dependencies.</p>

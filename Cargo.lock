@@ -504,7 +504,7 @@ checksum = "9d297deb1925b89f2ccc13d7635fa0714f12c87adce1c75356b39ca9b7178567"
 
 [[package]]
 name = "beam-app"
-version = "2026.12.0"
+version = "2026.12.1"
 dependencies = [
  "beam-core",
  "beam-gpu",
@@ -522,7 +522,7 @@ dependencies = [
 
 [[package]]
 name = "beam-core"
-version = "2026.12.0"
+version = "2026.12.1"
 dependencies = [
  "fluent-bundle",
  "proptest",
@@ -535,7 +535,7 @@ dependencies = [
 
 [[package]]
 name = "beam-gpu"
-version = "2026.12.0"
+version = "2026.12.1"
 dependencies = [
  "beam-core",
  "bytemuck",
@@ -547,7 +547,7 @@ dependencies = [
 
 [[package]]
 name = "beam-library"
-version = "2026.12.0"
+version = "2026.12.1"
 dependencies = [
  "beam-core",
  "beam-media",
@@ -559,7 +559,7 @@ dependencies = [
 
 [[package]]
 name = "beam-media"
-version = "2026.12.0"
+version = "2026.12.1"
 dependencies = [
  "beam-core",
  "beam-gpu",

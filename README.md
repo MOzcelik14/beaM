@@ -127,39 +127,39 @@ Pre-built binaries and installers for 64-bit Linux (`x86_64`) and Windows (`x86_
 #### Debian / Ubuntu (`.deb`)
 
 ```bash
-sudo dpkg -i beam_2026.12.0_amd64.deb
+sudo dpkg -i beam_2026.12.1_amd64.deb
 sudo apt-get install -f
 ```
 
 #### Fedora / RHEL / openSUSE (`.rpm`)
 
 ```bash
-sudo rpm -i beam-2026.12.0-1.x86_64.rpm
+sudo rpm -i beam-2026.12.1-1.x86_64.rpm
 ```
 
 #### Universal Linux Portable (`.AppImage`)
 
 ```bash
-chmod +x beaM-2026.12.0-x86_64.AppImage
-./beaM-2026.12.0-x86_64.AppImage
+chmod +x beaM-2026.12.1-x86_64.AppImage
+./beaM-2026.12.1-x86_64.AppImage
 ```
 
 #### Portable Linux Archive (`.tar.gz`)
 
 ```bash
-tar -xzf beam-v2026.12.0-linux-x86_64.tar.gz
-./beam-v2026.12.0-linux-x86_64/beam
+tar -xzf beam-v2026.12.1-linux-x86_64.tar.gz
+./beam-v2026.12.1-linux-x86_64/beam
 ```
 
 #### Windows (64-bit)
 
-- **Installer**: Download and run `beaM-v2026.12.0-windows-x86_64-setup.exe`. Optional tasks include Start Menu shortcuts, desktop icon, `.beam` project association, and camera RAW file association.
-- **Portable**: Extract `beaM-v2026.12.0-windows-x86_64.zip` and launch `beam.exe`.
+- **Installer**: Download and run `beaM-v2026.12.1-windows-x86_64-setup.exe`. Optional tasks include Start Menu shortcuts, desktop icon, `.beam` project association, and camera RAW file association.
+- **Portable**: Extract `beaM-v2026.12.1-windows-x86_64.zip` and launch `beam.exe`.
 
 #### macOS (Apple Silicon / arm64)
 
-- **Disk Image (`.dmg`)**: Download `beaM-v2026.12.0-macos-arm64.dmg`, open it, and drag `beaM..app` to `/Applications`.
-- **Portable Archive (`.tar.gz`)**: Extract `beaM-v2026.12.0-macos-arm64.tar.gz` and run `./beaM-v2026.12.0-macos-arm64/beam`.
+- **Disk Image (`.dmg`)**: Download `beaM-v2026.12.1-macos-arm64.dmg`, open it, and drag `beaM..app` to `/Applications`.
+- **Portable Archive (`.tar.gz`)**: Extract `beaM-v2026.12.1-macos-arm64.tar.gz` and run `./beaM-v2026.12.1-macos-arm64/beam`.
 
 ### Building from Source
 
@@ -301,7 +301,7 @@ flowchart LR
 - **v1.1.0**: Pipeline accuracy, memory safety hardening, and security audit fixes.
 - **v1.2.0**: True 16-bit GPU TIFF export with ICC profiles, manual lens and perspective correction, Soft Proofing with Out-of-Gamut and Focus Peaking overlays, Waveform/RGB Parade/Vectorscope, Brush/Luminance/Color Range masks, Camera Profiles, Named Snapshots, Tags, Smart Collections, IPTC/XMP metadata, GPS links, Duplicate Detection, and Folder Watch (Auto-Import).
 - **v1.2.5 - v1.2.6**: Local 5x5 edge-preserving Smart Denoise, Auto Sky and Auto Subject heuristic masks, CLI Plugin Architecture, and Library layout fixes.
-- **v1.2.9 - v2026.12.0**: GPU `Rgba16Float` fallback, pre-decode RAW dimension limits, SHA-256 plugin approval, `cargo-deny` supply-chain hardening, CalVer adoption, proportional mouse-wheel zoom, `.beam` path-traversal & decode-bounds hardening, and `beam-app` modularization.
+- **v1.2.9 - v2026.12.1**: GPU `Rgba16Float` fallback, pre-decode RAW dimension limits, SHA-256 plugin approval, `cargo-deny` supply-chain hardening, CalVer adoption, proportional mouse-wheel zoom, `.beam` path-traversal & decode-bounds hardening, `beam-app` modularization, and the Photography Welcome Hub.
 
 ### Planned Direction
 

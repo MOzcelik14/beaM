@@ -1,7 +1,7 @@
 %global debug_package %{nil}
 
 Name:           beam
-Version:        2026.12.0
+Version:        2026.12.1
 Release:        1%{?dist}
 Summary:        Professional, non-destructive RAW photo editor and library manager
 License:        GPL-3.0-only
