@@ -24,7 +24,7 @@ beam-media = { path = "crates/beam-media" }
 beam-library = { path = "crates/beam-library" }
 
 eframe = { version = "0.37.0", default-features = false, features = ["accesskit", "default_fonts", "system_fonts", "wgpu", "wayland", "x11"] }
-egui = "0.37.0"
+egui = "0.38.1"
 egui-wgpu = { version = "0.37.0" }
 wgpu = "30.0.1"
 rawler = "0.8.0"
