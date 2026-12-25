@@ -809,6 +809,7 @@ pub fn validate_raw_container_with_size(bytes: &[u8], total_file_size: usize) ->
         }
         let mut currpos: usize = 8;
         let mut tiffpos: usize = 0;
+        let mut tifflen: usize = 0;
         while currpos.saturating_add(8) <= data_offset.min(bytes.len()) {
             let tag = u32::from_be_bytes([
                 bytes[currpos],
@@ -822,18 +823,45 @@ pub fn validate_raw_container_with_size(bytes: &[u8], total_file_size: usize) ->
                 bytes[currpos + 6],
                 bytes[currpos + 7],
             ]) as usize;
-            if tag == 0x545457 {
-                tiffpos = currpos.saturating_add(8);
+            let block_end = currpos
+                .checked_add(8)
+                .and_then(|v| v.checked_add(len))
+                .ok_or_else(|| {
+                    BeamError::RawDecode("Corrupted MRW container: block size overflow".into())
+                })?;
+            if block_end > data_offset {
+                return Err(BeamError::RawDecode(
+                    "Corrupted MRW container: block length exceeds header".into(),
+                ));
             }
-            if len == 0 || currpos.saturating_add(len.saturating_add(8)) <= currpos {
+            if tag == 0x545457 {
+                tiffpos = currpos + 8;
+                tifflen = len;
+            } else if tag == 0x505244 && currpos + 24 <= bytes.len() {
+                let ccd_h = u16::from_be_bytes([bytes[currpos + 16], bytes[currpos + 17]]) as u32;
+                let ccd_w = u16::from_be_bytes([bytes[currpos + 18], bytes[currpos + 19]]) as u32;
+                if ccd_w > MAX_IMAGE_DIMENSION
+                    || ccd_h > MAX_IMAGE_DIMENSION
+                    || (ccd_w as u64) * (ccd_h as u64) > MAX_IMAGE_PIXELS
+                {
+                    return Err(BeamError::RawDecode(format!(
+                        "MRW PRD dimensions ({ccd_w}x{ccd_h}) exceed maximum allowed"
+                    )));
+                }
+            }
+            if len == 0 {
                 break;
             }
-            currpos = currpos.saturating_add(len.saturating_add(8));
+            currpos = block_end;
         }
         if tiffpos == 0 {
             return Err(BeamError::RawDecode(
                 "Corrupted MRW container: missing TTW block".into(),
             ));
+        }
+        if tiffpos < bytes.len() {
+            let avail_tiff = bytes.len().saturating_sub(tiffpos).min(tifflen);
+            validate_tiff_raw_structure(&bytes[tiffpos..tiffpos + avail_tiff], tifflen)?;
         }
         let ifd_target = tiffpos.saturating_add(8);
         if ifd_target.saturating_add(2) > bytes.len() {
