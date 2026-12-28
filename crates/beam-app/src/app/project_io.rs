@@ -198,6 +198,8 @@ impl BeamApp {
         self.selected_mask_id = None;
         self.wb_eyedropper_active = false;
         self.crop_mode_active = false;
+        self.spot_mode_active = false;
+        self.selected_spot_id = None;
         self.slider_drag_start_stack = None;
         self.slider_drag_action_name = None;
         self.current_view = AppView::Library;

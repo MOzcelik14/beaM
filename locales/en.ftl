@@ -662,3 +662,18 @@ welcome_col_all = All Photographs
 welcome_col_recent = Recently Imported
 welcome_col_five_star = Five-Star Photographs
 welcome_no_bookmarks = No bookmarked folders yet
+
+# Spot Removal
+develop_spot_tool = Spot Removal
+develop_spot_btn = Edit Spots
+develop_spot_done = Done
+develop_spot_reset = Clear all spots
+develop_spot_mode_heal = Heal
+develop_spot_mode_clone = Clone
+develop_spot_radius = Radius
+develop_spot_feather = Feather
+develop_spot_opacity = Opacity
+develop_spot_hint = Click to place spot · Drag circles to adjust · Right-click to remove
+develop_spot_count = Spots: {$count}
+develop_spot_delete = Remove Selected
+history_spots = Spot Removal

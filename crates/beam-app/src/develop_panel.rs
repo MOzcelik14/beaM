@@ -220,6 +220,189 @@ impl BeamApp {
                                         ctx.request_repaint();
                                     }
 
+                                    // Spot Removal (Heal & Clone) Section
+                                    card_frame.show(ui, |ui| {
+                                        ui.horizontal(|ui| {
+                                            ui.label(
+                                                RichText::new(t!("develop_spot_tool"))
+                                                    .strong()
+                                                    .size(13.0)
+                                                    .color(Color32::from_rgb(240, 242, 248)),
+                                            );
+                                            ui.with_layout(
+                                                egui::Layout::right_to_left(egui::Align::Center),
+                                                |ui| {
+                                                    if !self.edit_stack.spots.is_empty()
+                                                        && ui
+                                                            .button("↺")
+                                                            .on_hover_text(t!("develop_spot_reset"))
+                                                            .clicked()
+                                                    {
+                                                        self.edit_stack.reset_spots();
+                                                        self.selected_spot_id = None;
+                                                        edits_changed = true;
+                                                        immediate_action = true;
+                                                        action_label = Some(t!("history_spots"));
+                                                    }
+                                                    let btn_text = if self.spot_mode_active {
+                                                        t!("develop_spot_done")
+                                                    } else {
+                                                        t!("develop_spot_btn")
+                                                    };
+                                                    let (btn_bg, btn_stroke, btn_fg) =
+                                                        if self.spot_mode_active {
+                                                            (
+                                                                Color32::from_rgb(44, 37, 26),
+                                                                Stroke::new(
+                                                                    1.0,
+                                                                    Color32::from_rgb(
+                                                                        138, 108, 58,
+                                                                    ),
+                                                                ),
+                                                                Color32::from_rgb(214, 168, 92),
+                                                            )
+                                                        } else {
+                                                            (
+                                                                Color32::from_rgb(32, 35, 44),
+                                                                Stroke::new(
+                                                                    1.0,
+                                                                    Color32::from_rgb(52, 56, 68),
+                                                                ),
+                                                                Color32::from_rgb(200, 206, 218),
+                                                            )
+                                                        };
+                                                    let toggle_btn = egui::Button::new(
+                                                        RichText::new(btn_text)
+                                                            .size(11.0)
+                                                            .color(btn_fg),
+                                                    )
+                                                    .fill(btn_bg)
+                                                    .stroke(btn_stroke)
+                                                    .corner_radius(4.0);
+                                                    if ui.add(toggle_btn).clicked() {
+                                                        self.spot_mode_active =
+                                                            !self.spot_mode_active;
+                                                        if self.spot_mode_active {
+                                                            self.crop_mode_active = false;
+                                                        }
+                                                    }
+                                                },
+                                            );
+                                        });
+
+                                        if self.spot_mode_active || !self.edit_stack.spots.is_empty()
+                                        {
+                                            ui.add_space(6.0);
+                                            ui.horizontal(|ui| {
+                                                let heal_changed = ui
+                                                    .selectable_value(
+                                                        &mut self.spot_tool_mode,
+                                                        beam_core::sidecar::SpotMode::Heal,
+                                                        t!("develop_spot_mode_heal"),
+                                                    )
+                                                    .changed();
+                                                let clone_changed = ui
+                                                    .selectable_value(
+                                                        &mut self.spot_tool_mode,
+                                                        beam_core::sidecar::SpotMode::Clone,
+                                                        t!("develop_spot_mode_clone"),
+                                                    )
+                                                    .changed();
+                                                if heal_changed || clone_changed {
+                                                    if let Some(sel_id) = self.selected_spot_id {
+                                                        if let Some(s) = self
+                                                            .edit_stack
+                                                            .spots
+                                                            .iter_mut()
+                                                            .find(|s| s.id == sel_id)
+                                                        {
+                                                            s.mode = self.spot_tool_mode;
+                                                            edits_changed = true;
+                                                            immediate_action = true;
+                                                            action_label =
+                                                                Some(t!("history_spots"));
+                                                        }
+                                                    }
+                                                }
+                                            });
+
+                                            let r_resp = ui.add(
+                                                Slider::new(&mut self.spot_tool_radius, 0.005..=0.2)
+                                                    .text(t!("develop_spot_radius")),
+                                            );
+                                            let f_resp = ui.add(
+                                                Slider::new(&mut self.spot_tool_feather, 0.0..=1.0)
+                                                    .text(t!("develop_spot_feather")),
+                                            );
+                                            let o_resp = ui.add(
+                                                Slider::new(&mut self.spot_tool_opacity, 0.05..=1.0)
+                                                    .text(t!("develop_spot_opacity")),
+                                            );
+                                            if r_resp.changed()
+                                                || f_resp.changed()
+                                                || o_resp.changed()
+                                            {
+                                                if let Some(sel_id) = self.selected_spot_id {
+                                                    if let Some(s) = self
+                                                        .edit_stack
+                                                        .spots
+                                                        .iter_mut()
+                                                        .find(|s| s.id == sel_id)
+                                                    {
+                                                        s.radius = self.spot_tool_radius;
+                                                        s.feather = self.spot_tool_feather;
+                                                        s.opacity = self.spot_tool_opacity;
+                                                        edits_changed = true;
+                                                    }
+                                                }
+                                            }
+                                            if r_resp.drag_stopped()
+                                                || f_resp.drag_stopped()
+                                                || o_resp.drag_stopped()
+                                            {
+                                                immediate_action = true;
+                                                action_label = Some(t!("history_spots"));
+                                            }
+
+                                            ui.add_space(4.0);
+                                            ui.horizontal(|ui| {
+                                                ui.label(
+                                                    RichText::new(t!(
+                                                        "develop_spot_count",
+                                                        "count" => self.edit_stack.spots.len()
+                                                    ))
+                                                    .size(11.0)
+                                                    .color(Color32::from_rgb(150, 156, 170)),
+                                                );
+                                                if let Some(sel_id) = self.selected_spot_id {
+                                                    if ui
+                                                        .small_button(t!("develop_spot_delete"))
+                                                        .clicked()
+                                                    {
+                                                        self.edit_stack
+                                                            .spots
+                                                            .retain(|s| s.id != sel_id);
+                                                        self.selected_spot_id = self
+                                                            .edit_stack
+                                                            .spots
+                                                            .last()
+                                                            .map(|s| s.id);
+                                                        edits_changed = true;
+                                                        immediate_action = true;
+                                                        action_label = Some(t!("history_spots"));
+                                                    }
+                                                }
+                                            });
+                                            if self.spot_mode_active {
+                                                ui.label(
+                                                    RichText::new(t!("develop_spot_hint"))
+                                                        .size(10.5)
+                                                        .color(Color32::from_rgb(130, 136, 150)),
+                                                );
+                                            }
+                                        }
+                                    });
+
                                     // 2. Crop & Straighten Section
                                     card_frame.show(ui, |ui| {
                                         ui.horizontal(|ui| {

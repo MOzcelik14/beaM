@@ -660,6 +660,8 @@ pub struct EditStack {
     pub lens: LensAdjustment,
     #[serde(default)]
     pub camera_profile: CameraProfile,
+    #[serde(default)]
+    pub spots: Vec<SpotRemoval>,
 }
 
 impl EditStack {
@@ -717,6 +719,10 @@ impl EditStack {
 
     pub fn reset_crop(&mut self) {
         self.crop = CropAdjustment::default();
+    }
+
+    pub fn reset_spots(&mut self) {
+        self.spots.clear();
     }
 
     pub fn is_default(&self) -> bool {
@@ -891,6 +897,75 @@ impl EditStack {
         sanitize_float(&mut self.lens.vignette, -100.0, 100.0, 0.0);
         sanitize_float(&mut self.lens.perspective_v, -100.0, 100.0, 0.0);
         sanitize_float(&mut self.lens.perspective_h, -100.0, 100.0, 0.0);
+
+        // 15. Spot Removal (cap at MAX_SPOTS)
+        if self.spots.len() > MAX_SPOTS {
+            self.spots.truncate(MAX_SPOTS);
+        }
+        for spot in &mut self.spots {
+            sanitize_float(&mut spot.target[0], 0.0, 1.0, 0.5);
+            sanitize_float(&mut spot.target[1], 0.0, 1.0, 0.5);
+            sanitize_float(&mut spot.source[0], 0.0, 1.0, 0.5);
+            sanitize_float(&mut spot.source[1], 0.0, 1.0, 0.5);
+            sanitize_float(&mut spot.radius, 0.002, 0.25, 0.025);
+            sanitize_float(&mut spot.feather, 0.0, 1.0, 0.55);
+            sanitize_float(&mut spot.opacity, 0.0, 1.0, 1.0);
+        }
+    }
+}
+
+/// Maximum number of non-destructive spot removal patches supported per image.
+pub const MAX_SPOTS: usize = 32;
+
+/// Blending mode for a non-destructive spot removal patch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SpotMode {
+    /// Seamless heal blending target boundary luminance/color with source texture.
+    #[default]
+    Heal,
+    /// Direct feathered copy from source region to target region.
+    Clone,
+}
+
+/// A single circular spot removal / healing patch in normalized image coordinates `[0.0, 1.0]`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SpotRemoval {
+    #[serde(default)]
+    pub id: u64,
+    pub target: [f32; 2],
+    pub source: [f32; 2],
+    /// Normalized radius relative to image height (`0.002..=0.25`).
+    pub radius: f32,
+    /// Softness ratio (`0.0` hard edge to `1.0` fully feathered).
+    #[serde(default = "default_spot_feather")]
+    pub feather: f32,
+    /// Patch opacity (`0.0..=1.0`).
+    #[serde(default = "default_spot_opacity")]
+    pub opacity: f32,
+    #[serde(default)]
+    pub mode: SpotMode,
+}
+
+fn default_spot_feather() -> f32 {
+    0.55
+}
+
+fn default_spot_opacity() -> f32 {
+    1.0
+}
+
+impl Default for SpotRemoval {
+    fn default() -> Self {
+        Self {
+            id: 0,
+            target: [0.5, 0.5],
+            source: [0.56, 0.5],
+            radius: 0.025,
+            feather: default_spot_feather(),
+            opacity: default_spot_opacity(),
+            mode: SpotMode::Heal,
+        }
     }
 }
 
@@ -1708,5 +1783,45 @@ mod tests {
         let mut valid = Sidecar::new("mountain.ARW");
         valid.validate_and_sanitize();
         assert_eq!(valid.source_filename, "mountain.ARW");
+    }
+
+    #[test]
+    fn test_spot_removal_roundtrip_and_sanitization() {
+        let mut sc = Sidecar::new("sky.dng");
+        sc.edit_stack.spots.push(SpotRemoval {
+            id: 1,
+            target: [0.25, 0.3],
+            source: [0.32, 0.31],
+            radius: 0.04,
+            feather: 0.6,
+            opacity: 0.9,
+            mode: SpotMode::Heal,
+        });
+        let ron = sc.to_ron_string().expect("serialize");
+        let loaded = Sidecar::from_ron_str(&ron).expect("deserialize");
+        assert_eq!(loaded.edit_stack.spots.len(), 1);
+        assert_eq!(loaded.edit_stack.spots[0].mode, SpotMode::Heal);
+        assert!((loaded.edit_stack.spots[0].radius - 0.04).abs() < 1e-6);
+
+        let mut dirty = Sidecar::new("dirty.dng");
+        for i in 0..50 {
+            dirty.edit_stack.spots.push(SpotRemoval {
+                id: i,
+                target: [f32::NAN, 5.0],
+                source: [-2.0, f32::INFINITY],
+                radius: 9.0,
+                feather: -1.0,
+                opacity: 2.0,
+                mode: SpotMode::Clone,
+            });
+        }
+        dirty.validate_and_sanitize();
+        assert_eq!(dirty.edit_stack.spots.len(), MAX_SPOTS);
+        let s = &dirty.edit_stack.spots[0];
+        assert_eq!(s.target, [0.5, 1.0]);
+        assert_eq!(s.source, [0.0, 0.5]);
+        assert_eq!(s.radius, 0.25);
+        assert_eq!(s.feather, 0.0);
+        assert_eq!(s.opacity, 1.0);
     }
 }

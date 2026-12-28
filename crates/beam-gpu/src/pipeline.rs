@@ -22,6 +22,7 @@ pub const LUT3D_SHADER_SRC: &str = include_str!("../../../shaders/lut3d.wgsl");
 pub const MASK_ADJUST_SHADER_SRC: &str = include_str!("../../../shaders/mask_adjust.wgsl");
 pub const EXPORT_TRANSFORM_SHADER_SRC: &str =
     include_str!("../../../shaders/export_transform.wgsl");
+pub const SPOT_REMOVAL_SHADER_SRC: &str = include_str!("../../../shaders/spot_removal.wgsl");
 pub const LENS_SHADER_SRC: &str = include_str!("../../../shaders/lens.wgsl");
 
 /// GPU texture container for an image in linear working space.
@@ -155,6 +156,35 @@ pub struct HighlightsShadowsUniforms {
     pub _pad0: u32,
     pub _pad1: u32,
     pub _pad2: u32,
+}
+
+#[repr(C)]
+#[derive(Copy, Clone, Debug, Default, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct SpotEntryGpu {
+    pub target_source: [f32; 4],
+    pub params: [f32; 4],
+}
+
+#[repr(C)]
+#[derive(Copy, Clone, Debug, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct SpotRemovalUniforms {
+    pub count: u32,
+    pub enabled: u32,
+    pub aspect: f32,
+    pub _pad0: f32,
+    pub spots: [SpotEntryGpu; beam_core::sidecar::MAX_SPOTS],
+}
+
+impl Default for SpotRemovalUniforms {
+    fn default() -> Self {
+        Self {
+            count: 0,
+            enabled: 0,
+            aspect: 1.0,
+            _pad0: 0.0,
+            spots: [SpotEntryGpu::default(); beam_core::sidecar::MAX_SPOTS],
+        }
+    }
 }
 
 #[repr(C)]
@@ -1235,6 +1265,7 @@ fn f16_bits_to_f32(bits: u16) -> f32 {
 pub struct EditPipeline {
     working_format: wgpu::TextureFormat,
     export_float_format: wgpu::TextureFormat,
+    spot_stage: StagePass<SpotRemovalUniforms>,
     lens_stage: StagePass<LensUniforms>,
     white_balance_stage: StagePass<WhiteBalanceUniforms>,
     exposure_stage: StagePass<ExposureUniforms>,
@@ -1309,6 +1340,14 @@ impl EditPipeline {
         working_format: wgpu::TextureFormat,
         export_float_format: wgpu::TextureFormat,
     ) -> Self {
+        let spot_stage = StagePass::new(
+            device,
+            "spot_stage",
+            SPOT_REMOVAL_SHADER_SRC,
+            SpotRemovalUniforms::default(),
+            working_format,
+        );
+
         let lens_stage = StagePass::new(
             device,
             "lens_stage",
@@ -1532,6 +1571,7 @@ impl EditPipeline {
         Self {
             working_format,
             export_float_format,
+            spot_stage,
             lens_stage,
             white_balance_stage,
             exposure_stage,
@@ -1608,6 +1648,32 @@ impl EditPipeline {
         edit_stack: &EditStack,
         uv_rect: [f32; 4],
     ) {
+        let mut spot_uniforms = SpotRemovalUniforms {
+            count: edit_stack.spots.len().min(beam_core::sidecar::MAX_SPOTS) as u32,
+            enabled: if edit_stack.spots.is_empty() { 0 } else { 1 },
+            aspect: if self.current_dimensions.1 > 0 {
+                self.current_dimensions.0 as f32 / self.current_dimensions.1 as f32
+            } else {
+                1.0
+            },
+            _pad0: 0.0,
+            spots: [SpotEntryGpu::default(); beam_core::sidecar::MAX_SPOTS],
+        };
+        for (dst, spot) in spot_uniforms.spots.iter_mut().zip(edit_stack.spots.iter()) {
+            let mode_val = match spot.mode {
+                beam_core::sidecar::SpotMode::Heal => 0.0,
+                beam_core::sidecar::SpotMode::Clone => 1.0,
+            };
+            dst.target_source = [
+                spot.target[0],
+                spot.target[1],
+                spot.source[0],
+                spot.source[1],
+            ];
+            dst.params = [spot.radius, spot.feather, spot.opacity, mode_val];
+        }
+        self.spot_stage.update_uniform(queue, &spot_uniforms);
+
         self.lens_stage.update_uniform(
             queue,
             &LensUniforms {
@@ -1918,6 +1984,7 @@ impl EditPipeline {
             return None;
         };
 
+        let spot_active = !edit_stack.spots.is_empty();
         let lens_active = edit_stack.lens.enabled
             && (edit_stack.lens.distortion.abs() >= 1e-4
                 || edit_stack.lens.ca_red_cyan.abs() >= 1e-4
@@ -1962,7 +2029,8 @@ impl EditPipeline {
                 || edit_stack.vignette_grain.grain_amount >= 1e-4);
         let mask_active = edit_stack.masks.iter().any(|m| m.enabled);
 
-        if !(lens_active
+        if !(spot_active
+            || lens_active
             || denoise_active
             || wb_active
             || exp_active
@@ -2002,6 +2070,7 @@ impl EditPipeline {
             };
         }
 
+        run_if!(spot_active, self.spot_stage);
         run_if!(lens_active, self.lens_stage);
         run_if!(denoise_active, self.denoise_stage);
         run_if!(wb_active, self.white_balance_stage);

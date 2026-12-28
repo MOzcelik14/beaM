@@ -1238,3 +1238,93 @@ fn test_render_tiled_matches_monolithic_with_lens_warp() {
         "Tiled lens warp diverged from monolithic render (max_diff={max_diff})"
     );
 }
+
+#[test]
+fn test_spot_removal_clone_and_heal() {
+    let Some(gpu) = HeadlessGpu::new() else {
+        return;
+    };
+    gpu.device.on_uncaptured_error(std::sync::Arc::new(|err| {
+        eprintln!("WGPU ERROR: {err}");
+    }));
+    let mut pipeline = gpu
+        .create_edit_pipeline(wgpu::TextureFormat::Rgba8Unorm)
+        .expect("Failed to create EditPipeline");
+
+    // 128x128 bright uniform sky with a dark dust spot at (0.25, 0.25)
+    let w = 128u32;
+    let h = 128u32;
+    let mut data = vec![0.0f32; (w * h * 4) as usize];
+    for y in 0..h {
+        for x in 0..w {
+            let idx = ((y * w + x) * 4) as usize;
+            let dx = x as f32 / w as f32 - 0.25;
+            let dy = y as f32 / h as f32 - 0.25;
+            let is_dust = (dx * dx + dy * dy).sqrt() < 0.04;
+            let v = if is_dust { 0.05 } else { 0.7 };
+            data[idx] = v;
+            data[idx + 1] = v;
+            data[idx + 2] = v;
+            data[idx + 3] = 1.0;
+        }
+    }
+
+    let gpu_img = GpuImage::from_rgba32f(&gpu.device, &gpu.queue, w, h, &data)
+        .expect("upload spot test image");
+
+    let sample_at = |buf: &[u8], nx: f32, ny: f32| -> u8 {
+        let px = ((nx * w as f32) as usize).min(w as usize - 1);
+        let py = ((ny * h as f32) as usize).min(h as usize - 1);
+        buf[(py * w as usize + px) * 4]
+    };
+
+    // Baseline: dust spot is dark
+    let base = pipeline
+        .render_to_rgba8_with_colorspace(
+            &gpu.device,
+            &gpu.queue,
+            &gpu_img,
+            &EditStack::default(),
+            beam_core::ExportColorSpace::Srgb,
+        )
+        .expect("baseline render");
+    let dust_before = sample_at(&base, 0.25, 0.25);
+    let corner_before = sample_at(&base, 0.9, 0.9);
+
+    // Clone & Heal spot removal from clean sky at (0.6, 0.6)
+    for mode in [
+        beam_core::sidecar::SpotMode::Clone,
+        beam_core::sidecar::SpotMode::Heal,
+    ] {
+        let mut stack = EditStack::default();
+        stack.spots.push(beam_core::sidecar::SpotRemoval {
+            id: 1,
+            target: [0.25, 0.25],
+            source: [0.6, 0.6],
+            radius: 0.08,
+            feather: 0.3,
+            opacity: 1.0,
+            mode,
+        });
+        let out = pipeline
+            .render_to_rgba8_with_colorspace(
+                &gpu.device,
+                &gpu.queue,
+                &gpu_img,
+                &stack,
+                beam_core::ExportColorSpace::Srgb,
+            )
+            .expect("spot render");
+        let dust_after = sample_at(&out, 0.25, 0.25);
+        let corner_after = sample_at(&out, 0.9, 0.9);
+
+        assert!(
+            dust_after > dust_before.saturating_add(100),
+            "Spot removal ({mode:?}) should replace dark dust spot (before={dust_before}, after={dust_after}, corner_before={corner_before}, corner_after={corner_after})"
+        );
+        assert_eq!(
+            corner_before, corner_after,
+            "Spot removal ({mode:?}) must not alter distant pixels"
+        );
+    }
+}

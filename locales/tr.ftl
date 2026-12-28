@@ -662,3 +662,18 @@ welcome_col_all = Tüm Fotoğraflar
 welcome_col_recent = Son İçe Aktarılanlar
 welcome_col_five_star = Beş Yıldızlı Fotoğraflar
 welcome_no_bookmarks = Henüz yer imi eklenmiş klasör yok
+
+# Spot Removal
+develop_spot_tool = Leke / Toz Temizleme
+develop_spot_btn = Leke Düzenle
+develop_spot_done = Bitti
+develop_spot_reset = Tüm lekeleri temizle
+develop_spot_mode_heal = Onar
+develop_spot_mode_clone = Klonla
+develop_spot_radius = Yarıçap
+develop_spot_feather = Yumuşaklık
+develop_spot_opacity = Opaklık
+develop_spot_hint = Eklemek için tıklayın · Taşımak için sürükleyin · Silmek için sağ tıklayın
+develop_spot_count = Leke sayısı: {$count}
+develop_spot_delete = Seçiliyi Sil
+history_spots = Leke Temizleme

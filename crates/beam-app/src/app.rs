@@ -15,6 +15,7 @@ use crate::widgets::crop::show_crop_overlay;
 use crate::widgets::curve::show_tone_curve_colored;
 use crate::widgets::histogram::{show_histogram_with_clipping, HistogramData, HistogramMode};
 use crate::widgets::mask_overlay::show_mask_overlay;
+use crate::widgets::spot_overlay::show_spot_overlay;
 use beam_core::geometry::{calculate_effective_aspect_ratio, create_centered_crop_rect};
 use beam_core::sidecar::{
     ColorLabel, CropAspectPreset, EditStack, HistoryStep, Sidecar, MAX_HISTORY_STEPS,
@@ -128,6 +129,13 @@ pub struct BeamApp {
     before_after_mode: BeforeAfterMode,
     split_view_divider: f32,
     pub crop_mode_active: bool,
+    pub spot_mode_active: bool,
+    pub selected_spot_id: Option<u64>,
+    pub spot_tool_mode: beam_core::sidecar::SpotMode,
+    pub spot_tool_radius: f32,
+    pub spot_tool_feather: f32,
+    pub spot_tool_opacity: f32,
+    pub next_spot_id: u64,
     pub wb_eyedropper_active: bool,
     pub active_curve_channel: usize,
     pub selected_mask_id: Option<u64>,
@@ -546,6 +554,13 @@ impl BeamApp {
             before_after_mode: BeforeAfterMode::Normal,
             split_view_divider: 0.5,
             crop_mode_active: false,
+            spot_mode_active: false,
+            selected_spot_id: None,
+            spot_tool_mode: beam_core::sidecar::SpotMode::Heal,
+            spot_tool_radius: 0.025,
+            spot_tool_feather: 0.55,
+            spot_tool_opacity: 1.0,
+            next_spot_id: 1,
             wb_eyedropper_active: false,
             active_curve_channel: 0,
             selected_mask_id: None,
@@ -2694,13 +2709,19 @@ impl eframe::App for BeamApp {
                                 }
 
                                 // Drag-panning
-                                if viewport_resp.dragged() && !self.crop_mode_active {
+                                if viewport_resp.dragged()
+                                    && !self.crop_mode_active
+                                    && !self.spot_mode_active
+                                {
                                     self.pan_offset += viewport_resp.drag_delta();
                                     ctx.request_repaint();
                                 }
 
                                 // Double-click toggle 1:1 / Fit
-                                if viewport_resp.double_clicked() && !self.crop_mode_active {
+                                if viewport_resp.double_clicked()
+                                    && !self.crop_mode_active
+                                    && !self.spot_mode_active
+                                {
                                     self.is_one_to_one = !self.is_one_to_one;
                                     if self.is_one_to_one {
                                         self.zoom_level = native_zoom;
@@ -2830,6 +2851,25 @@ impl eframe::App for BeamApp {
                                             self.re_render_edits(frame);
                                             ctx.request_repaint();
                                         }
+                                    }
+                                } else if self.spot_mode_active {
+                                    let spot_out = show_spot_overlay(
+                                        ui,
+                                        image_rect,
+                                        &mut self.edit_stack.spots,
+                                        &mut self.selected_spot_id,
+                                        &mut self.next_spot_id,
+                                        self.spot_tool_mode,
+                                        self.spot_tool_radius,
+                                        self.spot_tool_feather,
+                                        self.spot_tool_opacity,
+                                    );
+                                    if spot_out.changed {
+                                        self.re_render_edits(frame);
+                                        ctx.request_repaint();
+                                    }
+                                    if spot_out.commit_history {
+                                        self.push_history_step(t!("history_spots"));
                                     }
                                 } else if self.show_mask_overlay {
                                     if let Some(sel_id) = self.selected_mask_id {
