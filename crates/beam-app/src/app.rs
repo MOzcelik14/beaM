@@ -6,6 +6,7 @@ mod export_actions;
 mod gpu_render;
 mod project_io;
 
+use crate::views::compare::{show_compare_view, CompareAction, CompareState};
 use crate::views::library::{
     show_library_view, LibraryAction, LibraryViewState, ThumbnailRequest, ThumbnailStatus,
 };
@@ -40,6 +41,7 @@ use std::thread;
 pub enum AppView {
     Welcome,
     Library,
+    Compare,
     Develop,
 }
 
@@ -105,6 +107,7 @@ pub struct BeamApp {
     // Library catalog database and view state
     pub library_db: LibraryDb,
     pub library_state: LibraryViewState,
+    pub compare_state: CompareState,
     pub thumbnail_cache_dir: PathBuf,
     thumb_queue: Arc<(Mutex<VecDeque<ThumbnailRequest>>, Condvar)>,
 
@@ -536,6 +539,7 @@ impl BeamApp {
             current_view: AppView::Welcome,
             library_db,
             library_state,
+            compare_state: CompareState::default(),
             thumbnail_cache_dir,
             thumb_queue,
             current_image: None,
@@ -1852,7 +1856,28 @@ impl eframe::App for BeamApp {
                     LibraryAction::OpenWelcomeHub => {
                         self.current_view = AppView::Welcome;
                     }
+                    LibraryAction::OpenCompare(ids) => {
+                        self.compare_state
+                            .open_with(ids, &self.library_state.photos);
+                        self.current_view = AppView::Compare;
+                    }
                     LibraryAction::None => {}
+                }
+            }
+            AppView::Compare => {
+                match show_compare_view(
+                    ui,
+                    &mut self.compare_state,
+                    &mut self.library_state,
+                    &self.library_db,
+                ) {
+                    CompareAction::Close => {
+                        self.current_view = AppView::Library;
+                    }
+                    CompareAction::OpenInDevelop(path) => {
+                        self.request_load_file_path(path);
+                    }
+                    CompareAction::None => {}
                 }
             }
             AppView::Develop => {

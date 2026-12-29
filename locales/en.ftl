@@ -677,3 +677,29 @@ develop_spot_hint = Click to place spot · Drag circles to adjust · Right-click
 develop_spot_count = Spots: {$count}
 develop_spot_delete = Remove Selected
 history_spots = Spot Removal
+
+# Compare View
+library_compare_btn = Compare Selected
+compare_title = Compare
+compare_back = Back to Library
+compare_prev = Previous Candidate
+compare_next = Next Candidate
+compare_swap = Swap
+compare_sync = Sync Zoom & Pan
+compare_fit = Fit
+compare_select = SELECT
+compare_candidate = CANDIDATE
+compare_empty = No second photo selected
+compare_open_develop = Develop
+
+# Color Calibration
+develop_calibration = Color Calibration
+develop_cal_reset = Reset Color Calibration
+develop_cal_shadow_tint = Shadow Tint
+develop_cal_red_hue = Red Primary Hue
+develop_cal_red_sat = Red Primary Sat
+develop_cal_green_hue = Green Primary Hue
+develop_cal_green_sat = Green Primary Sat
+develop_cal_blue_hue = Blue Primary Hue
+develop_cal_blue_sat = Blue Primary Sat
+history_calibration = Color Calibration

@@ -50,6 +50,7 @@ pub enum LibraryAction {
     OpenVirtualCopy(PathBuf, PathBuf),
     DeleteVirtualCopy(i64),
     OpenWelcomeHub,
+    OpenCompare(Vec<i64>),
 }
 
 /// System places (Home, Pictures, Desktop, Downloads) for quick navigation
@@ -777,6 +778,26 @@ pub fn show_library_view(
                 }
 
                 if selected_count > 1 {
+                    ui.add_space(4.0);
+                    let compare_btn = egui::Button::new(
+                        RichText::new(t!("library_compare_btn"))
+                            .size(11.5)
+                            .color(Color32::from_rgb(214, 168, 92)),
+                    )
+                    .fill(Color32::from_rgb(44, 37, 26))
+                    .stroke(Stroke::new(1.0, Color32::from_rgb(138, 108, 58)))
+                    .corner_radius(6.0)
+                    .min_size(Vec2::new(ui.available_width(), 26.0));
+                    if ui.add(compare_btn).clicked() {
+                        let ids: Vec<i64> = state
+                            .photos
+                            .iter()
+                            .filter(|p| state.selected_photo_ids.contains(&p.id))
+                            .map(|p| p.id)
+                            .collect();
+                        action = LibraryAction::OpenCompare(ids);
+                    }
+
                     ui.add_space(4.0);
                     let sync_btn = egui::Button::new(
                         RichText::new(t!("library_sync_settings"))

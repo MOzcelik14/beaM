@@ -19,6 +19,7 @@ fn create_test_app() -> BeamApp {
         current_view: AppView::Library,
         library_db,
         library_state,
+        compare_state: CompareState::default(),
         thumbnail_cache_dir: std::env::temp_dir(),
         thumb_queue,
         current_image: None,
@@ -300,4 +301,37 @@ fn test_welcome_hub_navigation_and_unsaved_guard() {
     assert_eq!(t!("welcome_heading"), "Fotoğraflarınız, vizyonunuz.");
     beam_core::set_language(beam_core::Language::En);
     assert_eq!(t!("welcome_heading"), "Your photographs, your vision.");
+}
+
+#[test]
+fn test_compare_state_open_swap_and_cycle() {
+    use beam_library::PhotoRecord;
+    let mk = |id: i64, name: &str| PhotoRecord {
+        id,
+        file_path: format!("/tmp/{name}"),
+        file_name: name.to_string(),
+        file_size: 100,
+        created_at: None,
+        modified_at: None,
+        camera_make: None,
+        camera_model: None,
+        width: 1000,
+        height: 800,
+        rating: 0,
+        color_label: beam_core::sidecar::ColorLabel::None,
+        thumbnail_path: None,
+        sidecar_path: None,
+    };
+    let photos = vec![mk(1, "a.arw"), mk(2, "b.arw"), mk(3, "c.arw")];
+    let mut cmp = CompareState::default();
+    cmp.open_with(vec![1, 2], &photos);
+    assert_eq!((cmp.left_id, cmp.right_id), (Some(1), Some(2)));
+
+    cmp.swap();
+    assert_eq!((cmp.left_id, cmp.right_id), (Some(2), Some(1)));
+
+    cmp.cycle_right(&photos, true);
+    assert_eq!(cmp.right_id, Some(3));
+    cmp.cycle_right(&photos, true);
+    assert_eq!(cmp.right_id, Some(1));
 }

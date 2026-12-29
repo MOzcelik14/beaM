@@ -677,3 +677,29 @@ develop_spot_hint = Eklemek için tıklayın · Taşımak için sürükleyin · 
 develop_spot_count = Leke sayısı: {$count}
 develop_spot_delete = Seçiliyi Sil
 history_spots = Leke Temizleme
+
+# Compare View
+library_compare_btn = Seçilileri Karşılaştır
+compare_title = Karşılaştır
+compare_back = Kütüphaneye Dön
+compare_prev = Önceki Aday
+compare_next = Sonraki Aday
+compare_swap = Yer Değiştir
+compare_sync = Eşzamanlı Zoom ve Kaydır
+compare_fit = Sığdır
+compare_select = SEÇİM
+compare_candidate = ADAY
+compare_empty = İkinci fotoğraf seçilmedi
+compare_open_develop = Düzenle
+
+# Color Calibration
+develop_calibration = Renk Kalibrasyonu
+develop_cal_reset = Renk Kalibrasyonunu Sıfırla
+develop_cal_shadow_tint = Gölge Tonu
+develop_cal_red_hue = Kırmızı Birincil Ton
+develop_cal_red_sat = Kırmızı Birincil Doygunluk
+develop_cal_green_hue = Yeşil Birincil Ton
+develop_cal_green_sat = Yeşil Birincil Doygunluk
+develop_cal_blue_hue = Mavi Birincil Ton
+develop_cal_blue_sat = Mavi Birincil Doygunluk
+history_calibration = Renk Kalibrasyonu

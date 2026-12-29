@@ -2093,6 +2093,62 @@ impl BeamApp {
 
                                     ui.add_space(6.0);
 
+                                    // 11a. Color Calibration (RGB Primaries & Shadow Tint) Section
+                                    card_frame.show(ui, |ui| {
+                                        ui.horizontal(|ui| {
+                                            ui.label(
+                                                RichText::new(t!("develop_calibration"))
+                                                    .strong()
+                                                    .size(13.0)
+                                                    .color(Color32::from_rgb(240, 242, 248)),
+                                            );
+                                            ui.with_layout(
+                                                egui::Layout::right_to_left(egui::Align::Center),
+                                                |ui| {
+                                                    if ui
+                                                        .button("↺")
+                                                        .on_hover_text(t!("develop_cal_reset"))
+                                                        .clicked()
+                                                    {
+                                                        self.edit_stack.reset_calibration();
+                                                        edits_changed = true;
+                                                        immediate_action = true;
+                                                        action_label =
+                                                            Some(t!("history_calibration"));
+                                                    }
+                                                },
+                                            );
+                                        });
+                                        ui.add_space(4.0);
+                                        let cal = &mut self.edit_stack.calibration;
+                                        let sliders = [
+                                            (
+                                                "develop_cal_shadow_tint",
+                                                &mut cal.shadow_tint,
+                                            ),
+                                            ("develop_cal_red_hue", &mut cal.red_hue),
+                                            ("develop_cal_red_sat", &mut cal.red_sat),
+                                            ("develop_cal_green_hue", &mut cal.green_hue),
+                                            ("develop_cal_green_sat", &mut cal.green_sat),
+                                            ("develop_cal_blue_hue", &mut cal.blue_hue),
+                                            ("develop_cal_blue_sat", &mut cal.blue_sat),
+                                        ];
+                                        for (label_key, val) in sliders {
+                                            let resp = ui.add(
+                                                Slider::new(val, -100.0..=100.0).text(t!(label_key)),
+                                            );
+                                            if resp.changed() {
+                                                edits_changed = true;
+                                            }
+                                            if resp.drag_stopped() {
+                                                immediate_action = true;
+                                                action_label = Some(t!("history_calibration"));
+                                            }
+                                        }
+                                    });
+
+                                    ui.add_space(6.0);
+
                                     // 11b. Lens Correction Section
                                     card_frame.show(ui, |ui| {
                                         ui.horizontal(|ui| {

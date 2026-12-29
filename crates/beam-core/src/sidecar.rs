@@ -662,6 +662,8 @@ pub struct EditStack {
     pub camera_profile: CameraProfile,
     #[serde(default)]
     pub spots: Vec<SpotRemoval>,
+    #[serde(default)]
+    pub calibration: ColorCalibrationAdjustment,
 }
 
 impl EditStack {
@@ -723,6 +725,10 @@ impl EditStack {
 
     pub fn reset_spots(&mut self) {
         self.spots.clear();
+    }
+
+    pub fn reset_calibration(&mut self) {
+        self.calibration = ColorCalibrationAdjustment::default();
     }
 
     pub fn is_default(&self) -> bool {
@@ -910,6 +916,56 @@ impl EditStack {
             sanitize_float(&mut spot.radius, 0.002, 0.25, 0.025);
             sanitize_float(&mut spot.feather, 0.0, 1.0, 0.55);
             sanitize_float(&mut spot.opacity, 0.0, 1.0, 1.0);
+        }
+
+        // 16. Color Calibration
+        sanitize_float(&mut self.calibration.shadow_tint, -100.0, 100.0, 0.0);
+        sanitize_float(&mut self.calibration.red_hue, -100.0, 100.0, 0.0);
+        sanitize_float(&mut self.calibration.red_sat, -100.0, 100.0, 0.0);
+        sanitize_float(&mut self.calibration.green_hue, -100.0, 100.0, 0.0);
+        sanitize_float(&mut self.calibration.green_sat, -100.0, 100.0, 0.0);
+        sanitize_float(&mut self.calibration.blue_hue, -100.0, 100.0, 0.0);
+        sanitize_float(&mut self.calibration.blue_sat, -100.0, 100.0, 0.0);
+    }
+}
+
+fn default_true() -> bool {
+    true
+}
+
+/// Camera Color Calibration (RGB Primaries Hue/Saturation & Shadow Tint).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ColorCalibrationAdjustment {
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    /// Green (`-100.0`) to Magenta (`+100.0`) tint in deep shadows.
+    #[serde(default)]
+    pub shadow_tint: f32,
+    #[serde(default)]
+    pub red_hue: f32,
+    #[serde(default)]
+    pub red_sat: f32,
+    #[serde(default)]
+    pub green_hue: f32,
+    #[serde(default)]
+    pub green_sat: f32,
+    #[serde(default)]
+    pub blue_hue: f32,
+    #[serde(default)]
+    pub blue_sat: f32,
+}
+
+impl Default for ColorCalibrationAdjustment {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            shadow_tint: 0.0,
+            red_hue: 0.0,
+            red_sat: 0.0,
+            green_hue: 0.0,
+            green_sat: 0.0,
+            blue_hue: 0.0,
+            blue_sat: 0.0,
         }
     }
 }

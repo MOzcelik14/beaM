@@ -15,6 +15,8 @@ pub const HSL_SHADER_SRC: &str = include_str!("../../../shaders/hsl.wgsl");
 pub const VIBRANCE_SATURATION_SHADER_SRC: &str =
     include_str!("../../../shaders/vibrance_saturation.wgsl");
 pub const VIGNETTE_GRAIN_SHADER_SRC: &str = include_str!("../../../shaders/vignette_grain.wgsl");
+pub const COLOR_CALIBRATION_SHADER_SRC: &str =
+    include_str!("../../../shaders/color_calibration.wgsl");
 pub const COLOR_GRADING_SHADER_SRC: &str = include_str!("../../../shaders/color_grading.wgsl");
 pub const DENOISE_SHADER_SRC: &str = include_str!("../../../shaders/denoise.wgsl");
 pub const DETAIL_SHADER_SRC: &str = include_str!("../../../shaders/detail.wgsl");
@@ -185,6 +187,18 @@ impl Default for SpotRemovalUniforms {
             spots: [SpotEntryGpu::default(); beam_core::sidecar::MAX_SPOTS],
         }
     }
+}
+
+#[repr(C)]
+#[derive(Copy, Clone, Debug, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct ColorCalibrationUniforms {
+    pub mat_col0: [f32; 4],
+    pub mat_col1: [f32; 4],
+    pub mat_col2: [f32; 4],
+    pub shadow_tint: f32,
+    pub enabled: u32,
+    pub _pad0: u32,
+    pub _pad1: u32,
 }
 
 #[repr(C)]
@@ -1275,6 +1289,7 @@ pub struct EditPipeline {
     hsl_stage: StagePass<HslUniforms>,
     vibrance_saturation_stage: StagePass<VibranceSaturationUniforms>,
     color_grading_stage: StagePass<ColorGradingUniforms>,
+    calibration_stage: StagePass<ColorCalibrationUniforms>,
     denoise_stage: StagePass<DetailUniforms>,
     detail_stage: StagePass<DetailUniforms>,
     lut3d_stage: Lut3DPass,
@@ -1507,6 +1522,22 @@ impl EditPipeline {
             ai_denoise: 0.0,
             _pad1: 0,
         };
+        let calibration_stage = StagePass::new(
+            device,
+            "calibration_stage",
+            COLOR_CALIBRATION_SHADER_SRC,
+            ColorCalibrationUniforms {
+                mat_col0: [1.0, 0.0, 0.0, 0.0],
+                mat_col1: [0.0, 1.0, 0.0, 0.0],
+                mat_col2: [0.0, 0.0, 1.0, 0.0],
+                shadow_tint: 0.0,
+                enabled: 0,
+                _pad0: 0,
+                _pad1: 0,
+            },
+            working_format,
+        );
+
         let denoise_stage = StagePass::new(
             device,
             "denoise_stage",
@@ -1581,6 +1612,7 @@ impl EditPipeline {
             hsl_stage,
             vibrance_saturation_stage,
             color_grading_stage,
+            calibration_stage,
             denoise_stage,
             detail_stage,
             lut3d_stage,
@@ -1673,6 +1705,28 @@ impl EditPipeline {
             dst.params = [spot.radius, spot.feather, spot.opacity, mode_val];
         }
         self.spot_stage.update_uniform(queue, &spot_uniforms);
+
+        let cal = &edit_stack.calibration;
+        let cal_mat = beam_core::color::color_calibration_matrix(
+            cal.red_hue,
+            cal.red_sat,
+            cal.green_hue,
+            cal.green_sat,
+            cal.blue_hue,
+            cal.blue_sat,
+        );
+        self.calibration_stage.update_uniform(
+            queue,
+            &ColorCalibrationUniforms {
+                mat_col0: [cal_mat[0], cal_mat[3], cal_mat[6], 0.0],
+                mat_col1: [cal_mat[1], cal_mat[4], cal_mat[7], 0.0],
+                mat_col2: [cal_mat[2], cal_mat[5], cal_mat[8], 0.0],
+                shadow_tint: (cal.shadow_tint / 100.0).clamp(-1.0, 1.0),
+                enabled: if cal.enabled { 1 } else { 0 },
+                _pad0: 0,
+                _pad1: 0,
+            },
+        );
 
         self.lens_stage.update_uniform(
             queue,
@@ -2013,6 +2067,14 @@ impl EditPipeline {
             || edit_stack.camera_profile != beam_core::sidecar::CameraProfile::Standard;
         let cg_active = edit_stack.color_grading.enabled
             && edit_stack.color_grading != beam_core::sidecar::ColorGradingAdjustment::default();
+        let cal_active = edit_stack.calibration.enabled
+            && (edit_stack.calibration.shadow_tint.abs() >= 1e-4
+                || edit_stack.calibration.red_hue.abs() >= 1e-4
+                || edit_stack.calibration.red_sat.abs() >= 1e-4
+                || edit_stack.calibration.green_hue.abs() >= 1e-4
+                || edit_stack.calibration.green_sat.abs() >= 1e-4
+                || edit_stack.calibration.blue_hue.abs() >= 1e-4
+                || edit_stack.calibration.blue_sat.abs() >= 1e-4);
         let denoise_active = edit_stack.detail.enabled
             && (edit_stack.detail.noise_reduction_luma >= 1e-4
                 || edit_stack.detail.noise_reduction_color >= 1e-4
@@ -2040,6 +2102,7 @@ impl EditPipeline {
             || hsl_active
             || vs_active
             || cg_active
+            || cal_active
             || detail_active
             || lut_active
             || vg_active
@@ -2081,6 +2144,7 @@ impl EditPipeline {
         run_if!(hsl_active, self.hsl_stage);
         run_if!(vs_active, self.vibrance_saturation_stage);
         run_if!(cg_active, self.color_grading_stage);
+        run_if!(cal_active, self.calibration_stage);
         run_if!(detail_active, self.detail_stage);
         run_if!(lut_active, self.lut3d_stage);
         run_if!(vg_active, self.vignette_grain_stage);

@@ -488,6 +488,57 @@ pub fn hsl_to_rgb(hsl: [f32; 3]) -> [f32; 3] {
     ]
 }
 
+/// Computes a row-major 3×3 RGB primaries calibration matrix for Linear Rec.2020.
+///
+/// Each primary hue (`-100..=100`) gently shifts that primary toward its neighboring
+/// primaries, while saturation (`-100..=100`) scales purity relative to neutral gray.
+/// Every row is normalized to sum to `1.0` so pure neutral grays `(v, v, v)` remain neutral.
+pub fn color_calibration_matrix(
+    red_hue: f32,
+    red_sat: f32,
+    green_hue: f32,
+    green_sat: f32,
+    blue_hue: f32,
+    blue_sat: f32,
+) -> [f32; 9] {
+    let rh = (red_hue / 100.0).clamp(-1.0, 1.0) * 0.25;
+    let rs = (red_sat / 100.0).clamp(-1.0, 1.0) * 0.45;
+    let gh = (green_hue / 100.0).clamp(-1.0, 1.0) * 0.25;
+    let gs = (green_sat / 100.0).clamp(-1.0, 1.0) * 0.45;
+    let bh = (blue_hue / 100.0).clamp(-1.0, 1.0) * 0.25;
+    let bs = (blue_sat / 100.0).clamp(-1.0, 1.0) * 0.45;
+
+    let mut m = [
+        // Red primary row: hue shifts R toward G (+) or B (-)
+        (1.0 + rs).max(0.1),
+        rh.max(0.0) - rs * 0.5,
+        (-rh).max(0.0) - rs * 0.5,
+        // Green primary row: hue shifts G toward B (+) or R (-)
+        (-gh).max(0.0) - gs * 0.5,
+        (1.0 + gs).max(0.1),
+        gh.max(0.0) - gs * 0.5,
+        // Blue primary row: hue shifts B toward R (+) or G (-)
+        bh.max(0.0) - bs * 0.5,
+        (-bh).max(0.0) - bs * 0.5,
+        (1.0 + bs).max(0.1),
+    ];
+
+    for row in 0..3 {
+        let idx = row * 3;
+        let sum = m[idx] + m[idx + 1] + m[idx + 2];
+        if sum.abs() > 1e-5 {
+            m[idx] /= sum;
+            m[idx + 1] /= sum;
+            m[idx + 2] /= sum;
+        } else {
+            m[idx] = if row == 0 { 1.0 } else { 0.0 };
+            m[idx + 1] = if row == 1 { 1.0 } else { 0.0 };
+            m[idx + 2] = if row == 2 { 1.0 } else { 0.0 };
+        }
+    }
+    m
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -691,6 +742,24 @@ mod tests {
             (lut[0] - 0.12).abs() < 1e-4,
             "Lifted black point should evaluate to 0.12 at index 0, got {}",
             lut[0]
+        );
+    }
+}
+
+#[test]
+fn test_color_calibration_identity_and_neutral_preservation() {
+    let id = color_calibration_matrix(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    let expected = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
+    for (a, b) in id.iter().zip(expected.iter()) {
+        assert!((a - b).abs() < 1e-6, "Expected identity matrix, got {id:?}");
+    }
+
+    let m = color_calibration_matrix(40.0, 50.0, -30.0, 20.0, 60.0, -15.0);
+    for row in 0..3 {
+        let sum = m[row * 3] + m[row * 3 + 1] + m[row * 3 + 2];
+        assert!(
+            (sum - 1.0).abs() < 1e-5,
+            "Neutral gray row {row} must sum to 1.0, got {sum}"
         );
     }
 }

@@ -1328,3 +1328,52 @@ fn test_spot_removal_clone_and_heal() {
         );
     }
 }
+
+#[test]
+fn test_color_calibration_gpu_pass() {
+    let Some(gpu) = HeadlessGpu::new() else {
+        return;
+    };
+    let mut pipeline = gpu
+        .create_edit_pipeline(wgpu::TextureFormat::Rgba8Unorm)
+        .expect("Failed to create EditPipeline");
+
+    // 64x64 dark shadow gray image to test Shadow Tint shift
+    let w = 64u32;
+    let h = 64u32;
+    let mut data = vec![0.0f32; (w * h * 4) as usize];
+    for i in 0..(w * h) as usize {
+        data[i * 4] = 0.08;
+        data[i * 4 + 1] = 0.08;
+        data[i * 4 + 2] = 0.08;
+        data[i * 4 + 3] = 1.0;
+    }
+    let gpu_img = GpuImage::from_rgba32f(&gpu.device, &gpu.queue, w, h, &data)
+        .expect("upload calibration test image");
+
+    let base = pipeline
+        .render_to_rgba8_with_colorspace(
+            &gpu.device,
+            &gpu.queue,
+            &gpu_img,
+            &EditStack::default(),
+            beam_core::ExportColorSpace::Srgb,
+        )
+        .expect("baseline render");
+
+    let mut stack = EditStack::default();
+    stack.calibration.shadow_tint = 100.0; // magenta shadows (raise R/B, lower G)
+    let out = pipeline
+        .render_to_rgba8_with_colorspace(
+            &gpu.device,
+            &gpu.queue,
+            &gpu_img,
+            &stack,
+            beam_core::ExportColorSpace::Srgb,
+        )
+        .expect("calibration render");
+
+    assert!(out[0] > base[0], "Magenta shadow tint should raise R");
+    assert!(out[1] < base[1], "Magenta shadow tint should lower G");
+    assert!(out[2] > base[2], "Magenta shadow tint should raise B");
+}
