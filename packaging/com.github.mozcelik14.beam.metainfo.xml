@@ -50,6 +50,11 @@
     <mediatype>image/x-adobe-dng</mediatype>
   </provides>
   <releases>
+    <release version="2026.12.2" date="2026-12-29">
+      <description>
+        <p>beaM. 2026.12.2: Non-destructive Spot Removal (Heal &amp; Clone), side-by-side Compare View with synced zoom/pan and quick rating, Color Calibration (RGB Primaries &amp; Shadow Tint), and MRW fuzzer OOM protection.</p>
+      </description>
+    </release>
     <release version="2026.12.1" date="2026-12-16">
       <description>
         <p>beaM. 2026.12.1: Photography Welcome Hub with catalog-backed recent photographs, quick actions, collection shortcuts, and bilingual EN/TR support.</p>
