@@ -50,6 +50,11 @@
     <mediatype>image/x-adobe-dng</mediatype>
   </provides>
   <releases>
+    <release version="2027.1.0" date="2027-01-01">
+      <description>
+        <p>beaM. 2027.1.0: New Year maintenance release including zbus RUSTSEC-2026-0724 security fix, updated dependencies, Spot Removal (Heal &amp; Clone), side-by-side Compare View, and Color Calibration.</p>
+      </description>
+    </release>
     <release version="2026.12.2" date="2026-12-29">
       <description>
         <p>beaM. 2026.12.2: Non-destructive Spot Removal (Heal &amp; Clone), side-by-side Compare View with synced zoom/pan and quick rating, Color Calibration (RGB Primaries &amp; Shadow Tint), and MRW fuzzer OOM protection.</p>

@@ -127,39 +127,39 @@ Pre-built binaries and installers for 64-bit Linux (`x86_64`) and Windows (`x86_
 #### Debian / Ubuntu (`.deb`)
 
 ```bash
-sudo dpkg -i beam_2026.12.2_amd64.deb
+sudo dpkg -i beam_2027.1.0_amd64.deb
 sudo apt-get install -f
 ```
 
 #### Fedora / RHEL / openSUSE (`.rpm`)
 
 ```bash
-sudo rpm -i beam-2026.12.2-1.x86_64.rpm
+sudo rpm -i beam-2027.1.0-1.x86_64.rpm
 ```
 
 #### Universal Linux Portable (`.AppImage`)
 
 ```bash
-chmod +x beaM-2026.12.2-x86_64.AppImage
-./beaM-2026.12.2-x86_64.AppImage
+chmod +x beaM-2027.1.0-x86_64.AppImage
+./beaM-2027.1.0-x86_64.AppImage
 ```
 
 #### Portable Linux Archive (`.tar.gz`)
 
 ```bash
-tar -xzf beam-v2026.12.2-linux-x86_64.tar.gz
-./beam-v2026.12.2-linux-x86_64/beam
+tar -xzf beam-v2027.1.0-linux-x86_64.tar.gz
+./beam-v2027.1.0-linux-x86_64/beam
 ```
 
 #### Windows (64-bit)
 
-- **Installer**: Download and run `beaM-v2026.12.2-windows-x86_64-setup.exe`. Optional tasks include Start Menu shortcuts, desktop icon, `.beam` project association, and camera RAW file association.
-- **Portable**: Extract `beaM-v2026.12.2-windows-x86_64.zip` and launch `beam.exe`.
+- **Installer**: Download and run `beaM-v2027.1.0-windows-x86_64-setup.exe`. Optional tasks include Start Menu shortcuts, desktop icon, `.beam` project association, and camera RAW file association.
+- **Portable**: Extract `beaM-v2027.1.0-windows-x86_64.zip` and launch `beam.exe`.
 
 #### macOS (Apple Silicon / arm64)
 
-- **Disk Image (`.dmg`)**: Download `beaM-v2026.12.2-macos-arm64.dmg`, open it, and drag `beaM..app` to `/Applications`.
-- **Portable Archive (`.tar.gz`)**: Extract `beaM-v2026.12.2-macos-arm64.tar.gz` and run `./beaM-v2026.12.2-macos-arm64/beam`.
+- **Disk Image (`.dmg`)**: Download `beaM-v2027.1.0-macos-arm64.dmg`, open it, and drag `beaM..app` to `/Applications`.
+- **Portable Archive (`.tar.gz`)**: Extract `beaM-v2027.1.0-macos-arm64.tar.gz` and run `./beaM-v2027.1.0-macos-arm64/beam`.
 
 ### Building from Source
 

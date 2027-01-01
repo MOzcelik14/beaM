@@ -10,7 +10,7 @@ members = [
 exclude = ["fuzz"]
 
 [workspace.package]
-version = "2026.12.2"
+version = "2027.1.0"
 edition = "2021"
 rust-version = "1.95"
 license = "GPL-3.0-only"
