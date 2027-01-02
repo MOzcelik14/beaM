@@ -50,6 +50,11 @@
     <mediatype>image/x-adobe-dng</mediatype>
   </provides>
   <releases>
+    <release version="2027.1.1" date="2027-01-02">
+      <description>
+        <p>beaM. 2027.1.1: Functional fixes and UI polish including tiled spot removal export fix, GPU-aligned thumbnail/histogram edits, independent Compare View zoom/pan, preset validation hardening, Camera Profile/Calibration/Spot history fixes, Tone Curve click-to-add fix, separate rating/label shortcut toggles, and localization/theme polish.</p>
+      </description>
+    </release>
     <release version="2027.1.0" date="2027-01-01">
       <description>
         <p>beaM. 2027.1.0: New Year maintenance release including zbus RUSTSEC-2026-0724 security fix, updated dependencies, Spot Removal (Heal &amp; Clone), side-by-side Compare View, and Color Calibration.</p>

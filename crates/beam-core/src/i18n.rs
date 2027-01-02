@@ -84,6 +84,8 @@ pub struct ShortcutConfig {
     #[serde(default = "default_true")]
     pub number_keys_rate: bool,
     #[serde(default = "default_true")]
+    pub number_keys_label: bool,
+    #[serde(default = "default_true")]
     pub arrow_keys_navigate: bool,
     #[serde(default = "default_true")]
     pub f_fullscreen: bool,
@@ -98,6 +100,7 @@ impl Default for ShortcutConfig {
         Self {
             profile: ShortcutProfile::Default,
             number_keys_rate: true,
+            number_keys_label: true,
             arrow_keys_navigate: true,
             f_fullscreen: true,
             z_zoom: true,

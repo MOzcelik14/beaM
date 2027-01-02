@@ -1156,8 +1156,14 @@ pub fn show_library_view(
                         let tags_snapshot = state.selected_photo_tags.clone();
                         ui.horizontal_wrapped(|ui| {
                             for tag in tags_snapshot {
-                                if ui.small_button(format!("{tag} x")).clicked() {
-                                    let _ = db.remove_tag(selected_id, &tag);
+                                if ui.small_button(format!("{tag} ×")).clicked() {
+                                    if state.selected_photo_ids.is_empty() {
+                                        let _ = db.remove_tag(selected_id, &tag);
+                                    } else {
+                                        for &id in &state.selected_photo_ids {
+                                            let _ = db.remove_tag(id, &tag);
+                                        }
+                                    }
                                     state.needs_refresh = true;
                                     state.cached_tags_photo_id = None;
                                 }
@@ -1368,8 +1374,18 @@ pub fn show_library_view(
                         .corner_radius(5.0)
                         .min_size(Vec2::new(btn_w, 24.0));
                         if ui.add(save_btn).clicked() {
-                            state.metadata_draft.gps_lat = valid_gps.0;
-                            state.metadata_draft.gps_lon = valid_gps.1;
+                            let lat_trimmed = state.gps_lat_input.trim();
+                            let lon_trimmed = state.gps_lon_input.trim();
+                            if lat_trimmed.is_empty() {
+                                state.metadata_draft.gps_lat = None;
+                            } else if let Some(lat) = valid_gps.0 {
+                                state.metadata_draft.gps_lat = Some(lat);
+                            }
+                            if lon_trimmed.is_empty() {
+                                state.metadata_draft.gps_lon = None;
+                            } else if let Some(lon) = valid_gps.1 {
+                                state.metadata_draft.gps_lon = Some(lon);
+                            }
                             let _ = db.set_photo_metadata(selected_id, &state.metadata_draft);
                         }
                         if let (Some(lat), Some(lon)) = valid_gps {

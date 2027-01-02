@@ -512,6 +512,7 @@ browser_parent = Parent Directory
 browser_refresh = Refresh
 browser_bookmark_add = Add to Bookmarks
 browser_bookmark_remove = Remove Bookmark
+browser_bookmarks = Bookmarks
 browser_recursive = Include Subfolders
 browser_no_photos = No supported photos found in this folder
 browser_empty_tip = Select a folder from the tree on the left or drag and drop photos here

@@ -404,6 +404,46 @@ impl Preset {
             stack.validate_and_sanitize();
             *vg = stack.vignette_grain;
         }
+        if let Some(cg) = &mut self.color_grading {
+            let mut stack = EditStack {
+                color_grading: cg.clone(),
+                ..Default::default()
+            };
+            stack.validate_and_sanitize();
+            *cg = stack.color_grading;
+        }
+        if let Some(d) = &mut self.detail {
+            let mut stack = EditStack {
+                detail: d.clone(),
+                ..Default::default()
+            };
+            stack.validate_and_sanitize();
+            *d = stack.detail;
+        }
+        if let Some(lut) = &mut self.lut {
+            let mut stack = EditStack {
+                lut: lut.clone(),
+                ..Default::default()
+            };
+            stack.validate_and_sanitize();
+            *lut = stack.lut;
+        }
+        if let Some(masks) = &mut self.masks {
+            let mut stack = EditStack {
+                masks: masks.clone(),
+                ..Default::default()
+            };
+            stack.validate_and_sanitize();
+            *masks = stack.masks;
+        }
+        if let Some(lens) = &mut self.lens {
+            let mut stack = EditStack {
+                lens: lens.clone(),
+                ..Default::default()
+            };
+            stack.validate_and_sanitize();
+            *lens = stack.lens;
+        }
         if let Some(crop) = &mut self.crop {
             let mut stack = EditStack {
                 crop: crop.clone(),

@@ -224,15 +224,21 @@ pub fn apply_crop_and_orientation(
         current = image::imageops::flip_vertical(&current);
     }
 
-    // 3. Straighten (rotation around center using bilinear sampling)
+    // 3. Straighten (rotation around crop center using bilinear sampling, matching GPU shader)
     if crop.straighten.abs() > 0.001 {
         let (w, h) = current.dimensions();
         let mut straightened = image::RgbaImage::new(w, h);
         let rad = (-crop.straighten).to_radians();
         let cos_a = rad.cos();
         let sin_a = rad.sin();
-        let cx = (w as f32) * 0.5;
-        let cy = (h as f32) * 0.5;
+        let (cx, cy) = if crop.enabled {
+            (
+                (w as f32) * (crop.x + crop.width * 0.5),
+                (h as f32) * (crop.y + crop.height * 0.5),
+            )
+        } else {
+            ((w as f32) * 0.5, (h as f32) * 0.5)
+        };
 
         for y in 0..h {
             for x in 0..w {
@@ -1151,7 +1157,11 @@ fn export_tiff16_decoded_image(
         }
     }
 
-    let mut prepared_exif = raw_exif.map(|e| e.to_vec());
+    let mut prepared_exif = if config.export_exif {
+        raw_exif.map(|e| e.to_vec())
+    } else {
+        None
+    };
     if let Some(ref mut exif) = prepared_exif {
         sanitize_exif_orientation(exif);
     }

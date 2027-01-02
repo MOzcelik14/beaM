@@ -512,6 +512,7 @@ browser_parent = Üst Dizin
 browser_refresh = Yenile
 browser_bookmark_add = Yer İmlerine Ekle
 browser_bookmark_remove = Yer İmini Kaldır
+browser_bookmarks = Yer İmleri
 browser_recursive = Alt klasörleri dahil et
 browser_no_photos = Bu klasörde desteklenen fotoğraf bulunamadı
 browser_empty_tip = Sol paneldeki klasör ağacından bir dizin seçin veya fotoğrafları buraya sürükleyin

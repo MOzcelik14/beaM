@@ -24,8 +24,10 @@ struct SpotEntry {
 struct SpotRemovalUniforms {
     count: u32,
     enabled: u32,
-    aspect: f32, // width / height
+    aspect: f32, // full image width / height
     _pad0: f32,
+    uv_offset: vec2<f32>,
+    uv_scale: vec2<f32>,
     spots: array<SpotEntry, 32>,
 };
 
@@ -48,14 +50,19 @@ fn sample_bilinear(uv: vec2<f32>, dims: vec2<f32>) -> vec4<f32> {
     return mix(mix(c00, c10, f.x), mix(c01, c11, f.x), f.y);
 }
 
-fn sample_ring_avg(center: vec2<f32>, radius: f32, aspect: f32, dims: vec2<f32>) -> vec3<f32> {
+fn full_to_local_uv(full_uv: vec2<f32>) -> vec2<f32> {
+    let scale = max(u_params.uv_scale, vec2<f32>(1e-6));
+    return (full_uv - u_params.uv_offset) / scale;
+}
+
+fn sample_ring_avg(center_full: vec2<f32>, radius: f32, aspect: f32, dims: vec2<f32>) -> vec3<f32> {
     let r = radius * 1.15;
     let dx = vec2<f32>(r / max(aspect, 1e-4), 0.0);
     let dy = vec2<f32>(0.0, r);
-    let c0 = sample_bilinear(center + dx, dims).rgb;
-    let c1 = sample_bilinear(center - dx, dims).rgb;
-    let c2 = sample_bilinear(center + dy, dims).rgb;
-    let c3 = sample_bilinear(center - dy, dims).rgb;
+    let c0 = sample_bilinear(full_to_local_uv(center_full + dx), dims).rgb;
+    let c1 = sample_bilinear(full_to_local_uv(center_full - dx), dims).rgb;
+    let c2 = sample_bilinear(full_to_local_uv(center_full + dy), dims).rgb;
+    let c3 = sample_bilinear(full_to_local_uv(center_full - dy), dims).rgb;
     return (c0 + c1 + c2 + c3) * 0.25;
 }
 
@@ -71,6 +78,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     let aspect = max(u_params.aspect, 1e-4);
     let count = min(u_params.count, 32u);
+    let full_uv = u_params.uv_offset + in.uv * u_params.uv_scale;
 
     for (var i = 0u; i < count; i = i + 1u) {
         let spot = u_params.spots[i];
@@ -81,7 +89,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let opacity = clamp(spot.params.z, 0.0, 1.0);
         let is_clone = spot.params.w > 0.5;
 
-        let delta_uv = in.uv - dst_uv;
+        let delta_uv = full_uv - dst_uv;
         let iso = vec2<f32>(delta_uv.x * aspect, delta_uv.y);
         let dist = length(iso);
 
@@ -90,7 +98,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
             let edge = 1.0 - smoothstep(inner, radius, dist);
             let alpha = opacity * edge;
 
-            let src_uv = src_center + delta_uv;
+            let src_uv = full_to_local_uv(src_center + delta_uv);
             let src_rgb = sample_bilinear(src_uv, dims).rgb;
             var patched = src_rgb;
 

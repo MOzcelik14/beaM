@@ -1010,7 +1010,7 @@ fn render_collections_sidebar(
                     .fill(pal.surface_elevated)
                     .stroke(Stroke::new(1.0, pal.border))
                     .corner_radius(5.0)
-                    .min_size(Vec2::new(ui.available_width(), 28.0));
+                    .min_size(Vec2::new(ui.available_width(), 30.0));
                     if ui.add_enabled(exists, btn).clicked() {
                         *action = WelcomeAction::OpenBookmarkedFolder(folder.clone());
                     }

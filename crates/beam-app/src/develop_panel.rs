@@ -111,12 +111,10 @@ impl BeamApp {
                                                 clipping_changed = true;
                                             }
                                             ui.add_space(4.0);
-                                            ui.horizontal(|ui| {
+                                            ui.horizontal_wrapped(|ui| {
                                                 let proof_label = match self.soft_proof_space {
                                                     None => t!("develop_soft_proof_off").to_string(),
-                                                    Some(beam_core::ExportColorSpace::Srgb) => "sRGB".to_string(),
-                                                    Some(beam_core::ExportColorSpace::DisplayP3) => "Display P3".to_string(),
-                                                    Some(beam_core::ExportColorSpace::AdobeRgb) => "Adobe RGB".to_string(),
+                                                    Some(cs) => t!(cs.translation_key()).to_string(),
                                                 };
                                                 egui::ComboBox::from_id_salt("develop_soft_proof_combo")
                                                     .selected_text(format!("{}: {}", t!("develop_soft_proof"), proof_label))
@@ -125,14 +123,14 @@ impl BeamApp {
                                                         if ui.selectable_value(&mut self.soft_proof_space, None, t!("develop_soft_proof_off")).changed() {
                                                             clipping_changed = true;
                                                         }
-                                                        if ui.selectable_value(&mut self.soft_proof_space, Some(beam_core::ExportColorSpace::Srgb), "sRGB").changed() {
-                                                            clipping_changed = true;
-                                                        }
-                                                        if ui.selectable_value(&mut self.soft_proof_space, Some(beam_core::ExportColorSpace::DisplayP3), "Display P3").changed() {
-                                                            clipping_changed = true;
-                                                        }
-                                                        if ui.selectable_value(&mut self.soft_proof_space, Some(beam_core::ExportColorSpace::AdobeRgb), "Adobe RGB").changed() {
-                                                            clipping_changed = true;
+                                                        for cs in [
+                                                            beam_core::ExportColorSpace::Srgb,
+                                                            beam_core::ExportColorSpace::DisplayP3,
+                                                            beam_core::ExportColorSpace::AdobeRgb,
+                                                        ] {
+                                                            if ui.selectable_value(&mut self.soft_proof_space, Some(cs), t!(cs.translation_key())).changed() {
+                                                                clipping_changed = true;
+                                                            }
                                                         }
                                                     });
                                                 if self.soft_proof_space.is_some()
@@ -192,7 +190,9 @@ impl BeamApp {
                                                                 )
                                                                 .changed()
                                                             {
-                                                                clipping_changed = true;
+                                                                edits_changed = true;
+                                                                immediate_action = true;
+                                                                action_label = Some(t!("develop_camera_profile"));
                                                             }
                                                         }
                                                     });
@@ -284,6 +284,7 @@ impl BeamApp {
                                                             !self.spot_mode_active;
                                                         if self.spot_mode_active {
                                                             self.crop_mode_active = false;
+                                                            self.wb_eyedropper_active = false;
                                                         }
                                                     }
                                                 },
@@ -327,7 +328,7 @@ impl BeamApp {
                                             });
 
                                             let r_resp = ui.add(
-                                                Slider::new(&mut self.spot_tool_radius, 0.005..=0.2)
+                                                Slider::new(&mut self.spot_tool_radius, 0.002..=0.25)
                                                     .text(t!("develop_spot_radius")),
                                             );
                                             let f_resp = ui.add(
@@ -335,7 +336,7 @@ impl BeamApp {
                                                     .text(t!("develop_spot_feather")),
                                             );
                                             let o_resp = ui.add(
-                                                Slider::new(&mut self.spot_tool_opacity, 0.05..=1.0)
+                                                Slider::new(&mut self.spot_tool_opacity, 0.0..=1.0)
                                                     .text(t!("develop_spot_opacity")),
                                             );
                                             if r_resp.changed()
@@ -349,10 +350,17 @@ impl BeamApp {
                                                         .iter_mut()
                                                         .find(|s| s.id == sel_id)
                                                     {
-                                                        s.radius = self.spot_tool_radius;
-                                                        s.feather = self.spot_tool_feather;
-                                                        s.opacity = self.spot_tool_opacity;
+                                                        if r_resp.changed() {
+                                                            s.radius = self.spot_tool_radius;
+                                                        }
+                                                        if f_resp.changed() {
+                                                            s.feather = self.spot_tool_feather;
+                                                        }
+                                                        if o_resp.changed() {
+                                                            s.opacity = self.spot_tool_opacity;
+                                                        }
                                                         edits_changed = true;
+                                                        action_label = Some(t!("history_spots"));
                                                     }
                                                 }
                                             }
@@ -473,6 +481,8 @@ impl BeamApp {
                                                         if self.crop_mode_active {
                                                             self.before_after_mode =
                                                                 BeforeAfterMode::Normal;
+                                                            self.spot_mode_active = false;
+                                                            self.wb_eyedropper_active = false;
                                                         }
                                                         edits_changed = true;
                                                         immediate_action = false;
@@ -628,7 +638,7 @@ impl BeamApp {
                                                 ));
                                             }
                                             if ui
-                                                .button("⇄ Flip H")
+                                                .button(format!("⇄ {}", t!("develop_crop_flip_h")))
                                                 .on_hover_text(t!("develop_crop_flip_h"))
                                                 .clicked()
                                             {
@@ -639,7 +649,7 @@ impl BeamApp {
                                                 action_label = Some(t!("history_crop_flip_h"));
                                             }
                                             if ui
-                                                .button("⇅ Flip V")
+                                                .button(format!("⇅ {}", t!("develop_crop_flip_v")))
                                                 .on_hover_text(t!("develop_crop_flip_v"))
                                                 .clicked()
                                             {
@@ -776,6 +786,7 @@ impl BeamApp {
                                                             !self.wb_eyedropper_active;
                                                         if self.wb_eyedropper_active {
                                                             self.crop_mode_active = false;
+                                                            self.spot_mode_active = false;
                                                         }
                                                     }
                                                 },
@@ -1727,7 +1738,10 @@ impl BeamApp {
 
                                         ui.add_space(6.0);
 
-                                        let tip_vg_reset = t!("develop_reset_vignette_grain");
+                                        let tip_vig_amt_reset = t!(
+                                            "history_reset_section",
+                                            "section" => t!("develop_vignette_amount_slider")
+                                        );
                                         let (resp, reset) = draw_slider_row(
                                             ui,
                                             &t!("develop_vignette_amount_slider"),
@@ -1736,7 +1750,7 @@ impl BeamApp {
                                                 -100.0..=100.0,
                                             )
                                             .show_value(true),
-                                            tip_vg_reset.as_str(),
+                                            tip_vig_amt_reset.as_str(),
                                         );
                                         if resp.changed() {
                                             edits_changed = true;
@@ -1761,6 +1775,10 @@ impl BeamApp {
                                         }
 
                                         if self.edit_stack.vignette_grain.vignette_amount.abs() > 0.1 {
+                                            let tip_vig_mid_reset = t!(
+                                                "history_reset_section",
+                                                "section" => t!("develop_vignette_midpoint_slider")
+                                            );
                                             let (resp, reset) = draw_slider_row(
                                                 ui,
                                                 &t!("develop_vignette_midpoint_slider"),
@@ -1769,7 +1787,7 @@ impl BeamApp {
                                                     0.0..=100.0,
                                                 )
                                                 .show_value(true),
-                                                tip_vg_reset.as_str(),
+                                                tip_vig_mid_reset.as_str(),
                                             );
                                             if resp.changed() {
                                                 edits_changed = true;
@@ -1782,8 +1800,13 @@ impl BeamApp {
                                                 self.edit_stack.vignette_grain.vignette_midpoint = 50.0;
                                                 edits_changed = true;
                                                 immediate_action = true;
+                                                action_label = Some(tip_vig_mid_reset.clone());
                                             }
 
+                                            let tip_vig_feather_reset = t!(
+                                                "history_reset_section",
+                                                "section" => t!("develop_vignette_feather_slider")
+                                            );
                                             let (resp, reset) = draw_slider_row(
                                                 ui,
                                                 &t!("develop_vignette_feather_slider"),
@@ -1792,7 +1815,7 @@ impl BeamApp {
                                                     0.0..=100.0,
                                                 )
                                                 .show_value(true),
-                                                tip_vg_reset.as_str(),
+                                                tip_vig_feather_reset.as_str(),
                                             );
                                             if resp.changed() {
                                                 edits_changed = true;
@@ -1805,9 +1828,14 @@ impl BeamApp {
                                                 self.edit_stack.vignette_grain.vignette_feather = 50.0;
                                                 edits_changed = true;
                                                 immediate_action = true;
+                                                action_label = Some(tip_vig_feather_reset.clone());
                                             }
                                         }
 
+                                        let tip_grain_amt_reset = t!(
+                                            "history_reset_section",
+                                            "section" => t!("develop_grain_amount_slider")
+                                        );
                                         let (resp, reset) = draw_slider_row(
                                             ui,
                                             &t!("develop_grain_amount_slider"),
@@ -1816,7 +1844,7 @@ impl BeamApp {
                                                 0.0..=100.0,
                                             )
                                             .show_value(true),
-                                            tip_vg_reset.as_str(),
+                                            tip_grain_amt_reset.as_str(),
                                         );
                                         if resp.changed() {
                                             edits_changed = true;
@@ -1841,6 +1869,10 @@ impl BeamApp {
                                         }
 
                                         if self.edit_stack.vignette_grain.grain_amount > 0.1 {
+                                            let tip_grain_size_reset = t!(
+                                                "history_reset_section",
+                                                "section" => t!("develop_grain_size_slider")
+                                            );
                                             let (resp, reset) = draw_slider_row(
                                                 ui,
                                                 &t!("develop_grain_size_slider"),
@@ -1849,7 +1881,7 @@ impl BeamApp {
                                                     1.0..=5.0,
                                                 )
                                                 .show_value(true),
-                                                tip_vg_reset.as_str(),
+                                                tip_grain_size_reset.as_str(),
                                             );
                                             if resp.changed() {
                                                 edits_changed = true;
@@ -1862,6 +1894,10 @@ impl BeamApp {
                                                 self.edit_stack.vignette_grain.grain_size = 1.5;
                                                 edits_changed = true;
                                                 immediate_action = true;
+                                                action_label = Some(t!(
+                                                    "history_reset_section",
+                                                    "section" => t!("develop_grain_size_slider")
+                                                ));
                                             }
                                         }
                                     });
@@ -2139,6 +2175,7 @@ impl BeamApp {
                                             );
                                             if resp.changed() {
                                                 edits_changed = true;
+                                                action_label = Some(t!("history_calibration"));
                                             }
                                             if resp.drag_stopped() {
                                                 immediate_action = true;

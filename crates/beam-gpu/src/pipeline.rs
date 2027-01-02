@@ -174,6 +174,8 @@ pub struct SpotRemovalUniforms {
     pub enabled: u32,
     pub aspect: f32,
     pub _pad0: f32,
+    pub uv_offset: [f32; 2],
+    pub uv_scale: [f32; 2],
     pub spots: [SpotEntryGpu; beam_core::sidecar::MAX_SPOTS],
 }
 
@@ -184,6 +186,8 @@ impl Default for SpotRemovalUniforms {
             enabled: 0,
             aspect: 1.0,
             _pad0: 0.0,
+            uv_offset: [0.0, 0.0],
+            uv_scale: [1.0, 1.0],
             spots: [SpotEntryGpu::default(); beam_core::sidecar::MAX_SPOTS],
         }
     }
@@ -1680,15 +1684,23 @@ impl EditPipeline {
         edit_stack: &EditStack,
         uv_rect: [f32; 4],
     ) {
+        let tile_aspect = if self.current_dimensions.1 > 0 {
+            self.current_dimensions.0 as f32 / self.current_dimensions.1 as f32
+        } else {
+            1.0
+        };
+        let full_aspect = if uv_rect[2] > 1e-6 && uv_rect[3] > 1e-6 {
+            tile_aspect * (uv_rect[3] / uv_rect[2])
+        } else {
+            tile_aspect
+        };
         let mut spot_uniforms = SpotRemovalUniforms {
             count: edit_stack.spots.len().min(beam_core::sidecar::MAX_SPOTS) as u32,
             enabled: if edit_stack.spots.is_empty() { 0 } else { 1 },
-            aspect: if self.current_dimensions.1 > 0 {
-                self.current_dimensions.0 as f32 / self.current_dimensions.1 as f32
-            } else {
-                1.0
-            },
+            aspect: full_aspect,
             _pad0: 0.0,
+            uv_offset: [uv_rect[0], uv_rect[1]],
+            uv_scale: [uv_rect[2], uv_rect[3]],
             spots: [SpotEntryGpu::default(); beam_core::sidecar::MAX_SPOTS],
         };
         for (dst, spot) in spot_uniforms.spots.iter_mut().zip(edit_stack.spots.iter()) {
@@ -2885,6 +2897,40 @@ fn compute_tile_ext_bounds(
                     max_x = max_x.max(((sx.ceil() as u32) + BASE_HALO).min(width));
                     max_y = max_y.max(((sy.ceil() as u32) + BASE_HALO).min(height));
                 }
+            }
+        }
+    }
+
+    if !edit_stack.spots.is_empty() {
+        let w_f = width.max(1) as f32;
+        let h_f = height.max(1) as f32;
+        let tile_min_x = tile_x as f32;
+        let tile_min_y = tile_y as f32;
+        let tile_max_x = (tile_x + tile_w) as f32;
+        let tile_max_y = (tile_y + tile_h) as f32;
+        for spot in &edit_stack.spots {
+            // Radius is normalized to full image height; ring average samples at 1.15 * radius.
+            let sample_r = spot.radius.max(1e-4) * 1.15 * h_f + BASE_HALO as f32;
+            let dst_x = spot.target[0] * w_f;
+            let dst_y = spot.target[1] * h_f;
+            let hits_tile = dst_x + sample_r >= tile_min_x
+                && dst_x - sample_r <= tile_max_x
+                && dst_y + sample_r >= tile_min_y
+                && dst_y - sample_r <= tile_max_y;
+            if !hits_tile {
+                continue;
+            }
+            for [cx, cy] in [spot.target, spot.source] {
+                let px = cx * w_f;
+                let py = cy * h_f;
+                let sx0 = (px - sample_r).floor().max(0.0) as u32;
+                let sy0 = (py - sample_r).floor().max(0.0) as u32;
+                let sx1 = (px + sample_r).ceil().min(w_f) as u32;
+                let sy1 = (py + sample_r).ceil().min(h_f) as u32;
+                min_x = min_x.min(sx0);
+                min_y = min_y.min(sy0);
+                max_x = max_x.max(sx1);
+                max_y = max_y.max(sy1);
             }
         }
     }

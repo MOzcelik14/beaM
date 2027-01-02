@@ -1658,13 +1658,35 @@ pub fn apply_orientation(img: image::RgbaImage, orientation: u16) -> image::Rgba
 
 /// Apply edit adjustments in CPU space for instant, lightweight thumbnail generation.
 pub fn apply_cpu_edits(_width: u32, _height: u32, input: &[f32], stack: &EditStack) -> Vec<f32> {
-    let wb_gains = if stack.white_balance.enabled {
-        beam_core::color::white_balance_gains(
+    let wb_mat = if stack.white_balance.enabled {
+        Some(beam_core::color::white_balance_bradford_matrix(
             stack.white_balance.temperature,
             stack.white_balance.tint,
-        )
+        ))
     } else {
-        [1.0, 1.0, 1.0]
+        None
+    };
+
+    let cal = &stack.calibration;
+    let cal_active = cal.enabled
+        && (cal.shadow_tint.abs() >= 1e-4
+            || cal.red_hue.abs() >= 1e-4
+            || cal.red_sat.abs() >= 1e-4
+            || cal.green_hue.abs() >= 1e-4
+            || cal.green_sat.abs() >= 1e-4
+            || cal.blue_hue.abs() >= 1e-4
+            || cal.blue_sat.abs() >= 1e-4);
+    let cal_mat = if cal_active {
+        Some(beam_core::color::color_calibration_matrix(
+            cal.red_hue,
+            cal.red_sat,
+            cal.green_hue,
+            cal.green_sat,
+            cal.blue_hue,
+            cal.blue_sat,
+        ))
+    } else {
+        None
     };
 
     let ev_multiplier = if stack.exposure.enabled {
@@ -1673,83 +1695,191 @@ pub fn apply_cpu_edits(_width: u32, _height: u32, input: &[f32], stack: &EditSta
         1.0
     };
 
+    let hs = &stack.highlights_shadows;
+    let hs_active = hs.enabled
+        && (hs.highlights.abs() >= 1e-4
+            || hs.shadows.abs() >= 1e-4
+            || hs.whites.abs() >= 1e-4
+            || hs.blacks.abs() >= 1e-4);
+
     let contrast_slope = if stack.contrast.enabled {
         beam_core::color::contrast_slope(stack.contrast.contrast)
     } else {
         1.0
     };
+    let contrast_active = stack.contrast.enabled && (contrast_slope - 1.0).abs() >= 1e-5;
 
-    let curve_lut = if stack.tone_curve.enabled {
-        Some(beam_core::color::generate_tone_curve_lut(
-            &stack.tone_curve.points,
-        ))
-    } else {
-        None
-    };
-
-    let highlights_shadows = if stack.highlights_shadows.enabled {
+    let curve_luts = if stack.tone_curve.enabled {
         Some((
-            stack.highlights_shadows.highlights / 100.0,
-            stack.highlights_shadows.shadows / 100.0,
+            beam_core::color::generate_shaper_tone_curve_lut(&stack.tone_curve.points),
+            beam_core::color::generate_shaper_tone_curve_lut(&stack.tone_curve.red_points),
+            beam_core::color::generate_shaper_tone_curve_lut(&stack.tone_curve.green_points),
+            beam_core::color::generate_shaper_tone_curve_lut(&stack.tone_curve.blue_points),
         ))
     } else {
         None
     };
+
+    let eval_shaper = |lut: &[f32; 256], val: f32| -> f32 {
+        let clamped = val.clamp(0.0, 1.0);
+        let pos = clamped.powf(1.0 / 2.2) * 255.0;
+        let i0 = (pos.floor() as usize).min(254);
+        let frac = pos - i0 as f32;
+        let mapped = lut[i0] * (1.0 - frac) + lut[i0 + 1] * frac;
+        if val > 1.0 {
+            mapped + (val - 1.0)
+        } else {
+            mapped
+        }
+    };
+
+    let profile = stack.camera_profile;
+    let vs = &stack.vibrance_saturation;
+    let vs_active = vs.enabled && (vs.vibrance.abs() >= 1e-4 || vs.saturation.abs() >= 1e-4);
+
+    const LUMA_R: f32 = 0.2627;
+    const LUMA_G: f32 = 0.6780;
+    const LUMA_B: f32 = 0.0593;
 
     let mut output = Vec::with_capacity(input.len());
     for chunk in input.as_chunks::<4>().0 {
-        let mut r = chunk[0];
-        let mut g = chunk[1];
-        let mut b = chunk[2];
+        let mut rgb = [chunk[0], chunk[1], chunk[2]];
         let a = chunk[3];
 
-        // 1. White balance
-        r *= wb_gains[0];
-        g *= wb_gains[1];
-        b *= wb_gains[2];
+        // 0. Color Calibration (RGB primaries + shadow tint)
+        if let Some(ref m) = cal_mat {
+            rgb = beam_core::color::mat3_mul_vec3(m, rgb);
+            let lum = (rgb[0] * LUMA_R + rgb[1] * LUMA_G + rgb[2] * LUMA_B).max(0.0);
+            let shadow_w = (1.0 - (lum / 0.25).clamp(0.0, 1.0)).powi(2);
+            let tint = (cal.shadow_tint / 100.0) * 0.12 * shadow_w;
+            rgb[0] = (rgb[0] + tint).max(0.0);
+            rgb[1] = (rgb[1] - tint).max(0.0);
+            rgb[2] = (rgb[2] + tint * 0.5).max(0.0);
+        }
+
+        // 1. White balance (Bradford chromatic adaptation)
+        if let Some(ref m) = wb_mat {
+            rgb = beam_core::color::mat3_mul_vec3(m, rgb);
+        }
 
         // 2. Exposure
-        r *= ev_multiplier;
-        g *= ev_multiplier;
-        b *= ev_multiplier;
+        rgb[0] *= ev_multiplier;
+        rgb[1] *= ev_multiplier;
+        rgb[2] *= ev_multiplier;
 
-        // 3. Highlights & Shadows
-        if let Some((high, shad)) = highlights_shadows {
-            let lum = (0.2627 * r + 0.6780 * g + 0.0593 * b).max(0.0);
-            if lum > 0.0001 {
-                let shadow_factor = (1.0 - (lum / 0.18).min(1.0)).powi(2) * shad;
-                let highlight_factor = ((lum - 0.18).max(0.0) / 0.82).min(1.0).powi(2) * high;
-                let factor = (1.0 + shadow_factor + highlight_factor).max(0.0);
-                r *= factor;
-                g *= factor;
-                b *= factor;
+        // 3. Highlights, Shadows, Whites & Blacks (matching highlights_shadows.wgsl)
+        if hs_active {
+            let luma = rgb[0] * LUMA_R + rgb[1] * LUMA_G + rgb[2] * LUMA_B;
+            let mid = 0.18;
+            let h_w = ((luma - mid) / (1.0 - mid)).clamp(0.0, 1.0).powf(1.5);
+            let h_factor = 1.0 + (hs.highlights / 100.0) * 0.5 * h_w;
+            let s_w = ((mid - luma) / mid).clamp(0.0, 1.0).powf(1.5);
+            let s_factor = 1.0 + (hs.shadows / 100.0) * 0.8 * s_w;
+            let w_w = ((luma - 0.45) / 0.55).clamp(0.0, 1.0).powf(1.8);
+            let w_factor = 1.0 + (hs.whites / 100.0) * 0.65 * w_w;
+            let b_w = (1.0 - luma / 0.12).clamp(0.0, 1.0).powi(2);
+            let b_norm = hs.blacks / 100.0;
+
+            if luma > 1e-5 {
+                let target_luma = (luma * h_factor * s_factor * w_factor).max(0.0);
+                let ratio = target_luma / luma;
+                rgb[0] = (rgb[0] * ratio).max(0.0);
+                rgb[1] = (rgb[1] * ratio).max(0.0);
+                rgb[2] = (rgb[2] * ratio).max(0.0);
+            }
+            if b_norm >= 0.0 {
+                let lift = b_norm * 0.035 * b_w;
+                rgb[0] += lift;
+                rgb[1] += lift;
+                rgb[2] += lift;
+            } else {
+                let crush = (1.0 + b_norm * 0.85 * b_w).max(0.0);
+                rgb[0] *= crush;
+                rgb[1] *= crush;
+                rgb[2] *= crush;
             }
         }
 
-        // 4. Contrast
-        if stack.contrast.enabled {
-            r = ((r - 0.18) * contrast_slope + 0.18).max(0.0);
-            g = ((g - 0.18) * contrast_slope + 0.18).max(0.0);
-            b = ((b - 0.18) * contrast_slope + 0.18).max(0.0);
+        // 4. Contrast (matching contrast.wgsl power pivot)
+        if contrast_active {
+            const MID: f32 = 0.18;
+            rgb[0] = MID * (rgb[0].max(0.0) / MID).powf(contrast_slope);
+            rgb[1] = MID * (rgb[1].max(0.0) / MID).powf(contrast_slope);
+            rgb[2] = MID * (rgb[2].max(0.0) / MID).powf(contrast_slope);
         }
 
-        // 5. Tone curve
-        if let Some(lut) = &curve_lut {
-            let eval_curve = |val: f32| -> f32 {
-                let clamped = val.clamp(0.0, 1.0);
-                let idx_f = clamped * 255.0;
-                let idx = (idx_f.floor() as usize).min(254);
-                let frac = idx_f - idx as f32;
-                lut[idx] * (1.0 - frac) + lut[idx + 1] * frac
+        // 5. Tone curve (master + R/G/B shaper LUTs)
+        if let Some((ref m_lut, ref r_lut, ref g_lut, ref b_lut)) = curve_luts {
+            rgb[0] = eval_shaper(r_lut, eval_shaper(m_lut, rgb[0]));
+            rgb[1] = eval_shaper(g_lut, eval_shaper(m_lut, rgb[1]));
+            rgb[2] = eval_shaper(b_lut, eval_shaper(m_lut, rgb[2]));
+        }
+
+        // 6. Camera profile (matching vibrance_saturation.wgsl)
+        match profile {
+            beam_core::sidecar::CameraProfile::Standard => {}
+            beam_core::sidecar::CameraProfile::Neutral => {
+                for c in &mut rgb {
+                    *c = 0.18 * (c.max(0.0) / 0.18).powf(0.90);
+                }
+                let l = rgb[0] * LUMA_R + rgb[1] * LUMA_G + rgb[2] * LUMA_B;
+                for c in &mut rgb {
+                    *c = (l + (*c - l) * 0.90).max(0.0);
+                }
+            }
+            beam_core::sidecar::CameraProfile::Vivid => {
+                for c in &mut rgb {
+                    *c = 0.18 * (c.max(0.0) / 0.18).powf(1.15);
+                }
+                let l = rgb[0] * LUMA_R + rgb[1] * LUMA_G + rgb[2] * LUMA_B;
+                for c in &mut rgb {
+                    *c = (l + (*c - l) * 1.22).max(0.0);
+                }
+            }
+            beam_core::sidecar::CameraProfile::Portrait => {
+                rgb[0] *= 1.02;
+                rgb[2] *= 0.97;
+                let l = rgb[0] * LUMA_R + rgb[1] * LUMA_G + rgb[2] * LUMA_B;
+                for c in &mut rgb {
+                    *c = (l + (*c - l) * 0.92).max(0.0);
+                }
+            }
+            beam_core::sidecar::CameraProfile::Landscape => {
+                rgb[0] *= 0.98;
+                rgb[1] *= 1.03;
+                rgb[2] *= 1.04;
+                let l = rgb[0] * LUMA_R + rgb[1] * LUMA_G + rgb[2] * LUMA_B;
+                for c in &mut rgb {
+                    *c = (l + (*c - l) * 1.12).max(0.0);
+                }
+            }
+            beam_core::sidecar::CameraProfile::Monochrome => {
+                let l = (rgb[0] * LUMA_R + rgb[1] * LUMA_G + rgb[2] * LUMA_B).max(0.0);
+                rgb = [l, l, l];
+            }
+        }
+
+        // 7. Vibrance & Saturation
+        if vs_active {
+            let luma = rgb[0] * LUMA_R + rgb[1] * LUMA_G + rgb[2] * LUMA_B;
+            let sat_factor = 1.0 + vs.saturation / 100.0;
+            let max_c = rgb[0].max(rgb[1]).max(rgb[2]);
+            let min_c = rgb[0].min(rgb[1]).min(rgb[2]);
+            let cur_sat = if max_c > 1e-4 {
+                (max_c - min_c) / max_c
+            } else {
+                0.0
             };
-            r = eval_curve(r);
-            g = eval_curve(g);
-            b = eval_curve(b);
+            let vib_amt = (vs.vibrance / 100.0) * (1.0 - cur_sat);
+            let mult = (sat_factor + vib_amt).max(0.0);
+            for c in &mut rgb {
+                *c = (luma + (*c - luma) * mult).max(0.0);
+            }
         }
 
-        output.push(r.max(0.0));
-        output.push(g.max(0.0));
-        output.push(b.max(0.0));
+        output.push(rgb[0].max(0.0));
+        output.push(rgb[1].max(0.0));
+        output.push(rgb[2].max(0.0));
         output.push(a);
     }
 

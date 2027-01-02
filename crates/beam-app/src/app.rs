@@ -440,6 +440,7 @@ impl BeamApp {
         let preset_dir = default_presets_dir();
         let user_presets = load_user_presets(&preset_dir);
 
+        cc.egui_ctx.set_theme(egui::Theme::Dark);
         for theme in [egui::Theme::Dark, egui::Theme::Light] {
             cc.egui_ctx.style_mut_of(theme, |s| {
                 s.spacing.item_spacing = egui::vec2(8.0, 8.0);
@@ -718,6 +719,24 @@ impl BeamApp {
                         self.snapshots.clear();
                         self.sidecar_status = t!("status_ready");
                     }
+                    self.next_mask_id = self
+                        .edit_stack
+                        .masks
+                        .iter()
+                        .map(|m| m.id)
+                        .max()
+                        .unwrap_or(0)
+                        .saturating_add(1);
+                    self.selected_mask_id = None;
+                    self.next_spot_id = self
+                        .edit_stack
+                        .spots
+                        .iter()
+                        .map(|s| s.id)
+                        .max()
+                        .unwrap_or(0)
+                        .saturating_add(1);
+                    self.selected_spot_id = None;
                     self.slider_drag_start_stack = None;
                     self.slider_drag_action_name = None;
                     self.sidecar_path = Some(sidecar_p);
@@ -946,6 +965,7 @@ impl BeamApp {
                     self.library_state.thumbnail_status.remove(&photo_id);
                     let new_thumb_path =
                         beam_media::thumbnail_cache_path(path, &self.thumbnail_cache_dir);
+                    let _ = std::fs::remove_file(&new_thumb_path);
                     let _ = self
                         .library_db
                         .update_thumbnail_path(photo_id, &new_thumb_path.to_string_lossy());
@@ -1175,7 +1195,7 @@ impl eframe::App for BeamApp {
 
                     ui.menu_button(t!("menu_library"), |ui| {
                         if ui.button(t!("menu_import_folder_shortcut")).clicked() {
-                            self.import_folder_dialog();
+                            self.request_import_folder_dialog();
                         }
                         ui.separator();
                         if ui
@@ -1198,14 +1218,46 @@ impl eframe::App for BeamApp {
                             AppView::Library,
                             t!("menu_view_library"),
                         );
+                        let can_compare = self.library_state.photos.len() >= 2;
+                        if ui
+                            .add_enabled(
+                                can_compare,
+                                egui::Button::selectable(
+                                    self.current_view == AppView::Compare,
+                                    t!("compare_title"),
+                                ),
+                            )
+                            .clicked()
+                        {
+                            let ids: Vec<i64> = self
+                                .library_state
+                                .photos
+                                .iter()
+                                .filter(|p| self.library_state.selected_photo_ids.contains(&p.id))
+                                .map(|p| p.id)
+                                .collect();
+                            self.compare_state
+                                .open_with(ids, &self.library_state.photos);
+                            self.current_view = AppView::Compare;
+                        }
                         ui.selectable_value(
                             &mut self.current_view,
                             AppView::Develop,
                             t!("menu_view_develop"),
                         );
                         ui.separator();
-                        ui.checkbox(&mut self.show_develop_panel, t!("menu_develop_panel"));
-                        ui.checkbox(&mut self.show_history_panel, t!("menu_history_panel"));
+                        if ui
+                            .checkbox(&mut self.show_develop_panel, t!("menu_develop_panel"))
+                            .changed()
+                        {
+                            self.save_session_state();
+                        }
+                        if ui
+                            .checkbox(&mut self.show_history_panel, t!("menu_history_panel"))
+                            .changed()
+                        {
+                            self.save_session_state();
+                        }
                     });
 
                     ui.menu_button(t!("menu_help"), |ui| {
@@ -1366,14 +1418,29 @@ impl eframe::App for BeamApp {
                 }
             } else if !typing
                 && ctx.input(|i| {
-                    i.key_pressed(egui::Key::C) && !i.modifiers.command && !i.modifiers.ctrl
+                    let is_lr = self.app_config.shortcuts.profile == ShortcutProfile::Lightroom;
+                    let crop_key = if is_lr { egui::Key::R } else { egui::Key::C };
+                    i.key_pressed(crop_key) && !i.modifiers.command && !i.modifiers.ctrl
                 })
             {
                 self.crop_mode_active = !self.crop_mode_active;
                 if self.crop_mode_active {
+                    self.spot_mode_active = false;
                     self.before_after_mode = BeforeAfterMode::Normal;
                 }
                 self.re_render_edits(frame);
+                ctx.request_repaint();
+            } else if !typing
+                && self.app_config.shortcuts.profile == ShortcutProfile::Lightroom
+                && ctx.input(|i| {
+                    i.key_pressed(egui::Key::Q) && !i.modifiers.command && !i.modifiers.ctrl
+                })
+            {
+                self.spot_mode_active = !self.spot_mode_active;
+                if self.spot_mode_active {
+                    self.crop_mode_active = false;
+                    self.before_after_mode = BeforeAfterMode::Normal;
+                }
                 ctx.request_repaint();
             } else if !typing
                 && self.crop_mode_active
@@ -1385,6 +1452,16 @@ impl eframe::App for BeamApp {
             {
                 self.crop_mode_active = false;
                 self.re_render_edits(frame);
+                ctx.request_repaint();
+            } else if !typing
+                && self.spot_mode_active
+                && ctx.input(|i| {
+                    (i.key_pressed(egui::Key::Enter) || i.key_pressed(egui::Key::Escape))
+                        && !i.modifiers.command
+                        && !i.modifiers.ctrl
+                })
+            {
+                self.spot_mode_active = false;
                 ctx.request_repaint();
             }
         }
@@ -1426,72 +1503,96 @@ impl eframe::App for BeamApp {
         }) {
             self.request_import_folder_dialog();
         }
-        if ctx.input(|i| i.modifiers.command && i.modifiers.shift && i.key_pressed(egui::Key::S)) {
+        if ctx.input(|i| {
+            (i.modifiers.command || i.modifiers.ctrl)
+                && i.modifiers.shift
+                && i.key_pressed(egui::Key::S)
+        }) {
             self.save_project_as_dialog();
-        } else if ctx
-            .input(|i| i.modifiers.command && !i.modifiers.shift && i.key_pressed(egui::Key::S))
-        {
+        } else if ctx.input(|i| {
+            (i.modifiers.command || i.modifiers.ctrl)
+                && !i.modifiers.shift
+                && i.key_pressed(egui::Key::S)
+        }) {
             self.save_project();
         }
-        if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::E)) {
+        if ctx.input(|i| (i.modifiers.command || i.modifiers.ctrl) && i.key_pressed(egui::Key::E)) {
             self.open_export_dialog();
         }
-        if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::Comma)) {
+        if ctx
+            .input(|i| (i.modifiers.command || i.modifiers.ctrl) && i.key_pressed(egui::Key::Comma))
+        {
             self.show_settings = true;
         }
 
-        // Milestone 13: Ratings (0-5)
+        // Milestone 13: Ratings (0-5) and Color Labels (6-9)
         if !typing
-            && self.app_config.shortcuts.number_keys_rate
+            && self.current_view != AppView::Welcome
             && !ctx.input(|i| i.modifiers.command || i.modifiers.ctrl || i.modifiers.alt)
         {
-            if ctx.input(|i| i.key_pressed(egui::Key::Num0)) {
-                self.set_active_photo_rating(0);
-                ctx.request_repaint();
-            } else if ctx.input(|i| i.key_pressed(egui::Key::Num1)) {
-                self.set_active_photo_rating(1);
-                ctx.request_repaint();
-            } else if ctx.input(|i| i.key_pressed(egui::Key::Num2)) {
-                self.set_active_photo_rating(2);
-                ctx.request_repaint();
-            } else if ctx.input(|i| i.key_pressed(egui::Key::Num3)) {
-                self.set_active_photo_rating(3);
-                ctx.request_repaint();
-            } else if ctx.input(|i| i.key_pressed(egui::Key::Num4)) {
-                self.set_active_photo_rating(4);
-                ctx.request_repaint();
-            } else if ctx.input(|i| i.key_pressed(egui::Key::Num5)) {
-                self.set_active_photo_rating(5);
-                ctx.request_repaint();
-            } else if ctx.input(|i| i.key_pressed(egui::Key::Num6)) {
-                self.set_active_photo_color_label(ColorLabel::Red);
-                ctx.request_repaint();
-            } else if ctx.input(|i| i.key_pressed(egui::Key::Num7)) {
-                self.set_active_photo_color_label(ColorLabel::Yellow);
-                ctx.request_repaint();
-            } else if ctx.input(|i| i.key_pressed(egui::Key::Num8)) {
-                self.set_active_photo_color_label(ColorLabel::Green);
-                ctx.request_repaint();
-            } else if ctx.input(|i| i.key_pressed(egui::Key::Num9)) {
-                self.set_active_photo_color_label(ColorLabel::Blue);
-                ctx.request_repaint();
+            if self.app_config.shortcuts.number_keys_rate {
+                if ctx.input(|i| i.key_pressed(egui::Key::Num0)) {
+                    self.set_active_photo_rating(0);
+                    ctx.request_repaint();
+                } else if ctx.input(|i| i.key_pressed(egui::Key::Num1)) {
+                    self.set_active_photo_rating(1);
+                    ctx.request_repaint();
+                } else if ctx.input(|i| i.key_pressed(egui::Key::Num2)) {
+                    self.set_active_photo_rating(2);
+                    ctx.request_repaint();
+                } else if ctx.input(|i| i.key_pressed(egui::Key::Num3)) {
+                    self.set_active_photo_rating(3);
+                    ctx.request_repaint();
+                } else if ctx.input(|i| i.key_pressed(egui::Key::Num4)) {
+                    self.set_active_photo_rating(4);
+                    ctx.request_repaint();
+                } else if ctx.input(|i| i.key_pressed(egui::Key::Num5)) {
+                    self.set_active_photo_rating(5);
+                    ctx.request_repaint();
+                }
+            }
+            if self.app_config.shortcuts.number_keys_label {
+                if ctx.input(|i| i.key_pressed(egui::Key::Num6)) {
+                    self.set_active_photo_color_label(ColorLabel::Red);
+                    ctx.request_repaint();
+                } else if ctx.input(|i| i.key_pressed(egui::Key::Num7)) {
+                    self.set_active_photo_color_label(ColorLabel::Yellow);
+                    ctx.request_repaint();
+                } else if ctx.input(|i| i.key_pressed(egui::Key::Num8)) {
+                    self.set_active_photo_color_label(ColorLabel::Green);
+                    ctx.request_repaint();
+                } else if ctx.input(|i| i.key_pressed(egui::Key::Num9)) {
+                    self.set_active_photo_color_label(ColorLabel::Blue);
+                    ctx.request_repaint();
+                }
             }
         }
 
         // Milestone 13: Navigation (Left/Right Arrows, PageUp/PageDown)
         if !typing
+            && self.current_view != AppView::Welcome
             && self.app_config.shortcuts.arrow_keys_navigate
             && !ctx.input(|i| i.modifiers.command || i.modifiers.ctrl || i.modifiers.alt)
         {
             if ctx
                 .input(|i| i.key_pressed(egui::Key::ArrowLeft) || i.key_pressed(egui::Key::PageUp))
             {
-                self.navigate_photo(false);
+                if self.current_view == AppView::Compare {
+                    self.compare_state
+                        .cycle_right(&self.library_state.photos, false);
+                } else {
+                    self.navigate_photo(false);
+                }
                 ctx.request_repaint();
             } else if ctx.input(|i| {
                 i.key_pressed(egui::Key::ArrowRight) || i.key_pressed(egui::Key::PageDown)
             }) {
-                self.navigate_photo(true);
+                if self.current_view == AppView::Compare {
+                    self.compare_state
+                        .cycle_right(&self.library_state.photos, true);
+                } else {
+                    self.navigate_photo(true);
+                }
                 ctx.request_repaint();
             }
         }

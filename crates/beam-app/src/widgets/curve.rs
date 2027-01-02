@@ -116,11 +116,13 @@ pub fn show_tone_curve_colored(
                     dragging_index = None;
                 }
             }
-        } else if response.drag_started() {
+        } else if response.drag_started() || response.clicked() {
             if min_dist < 14.0 {
-                dragging_index = nearest_idx;
-            } else if response.clicked() || response.drag_started() {
-                // Add new point at clicked position
+                if response.drag_started() {
+                    dragging_index = nearest_idx;
+                }
+            } else {
+                // Add new point at clicked/dragged position
                 let new_pt = ToneCurvePoint {
                     x: norm_pos.x.clamp(0.02, 0.98),
                     y: norm_pos.y,
@@ -132,7 +134,9 @@ pub fn show_tone_curve_colored(
                     .iter()
                     .position(|p| (p.x - new_pt.x).abs() < 1e-4)
                     .unwrap_or(points.len() - 1);
-                dragging_index = Some(new_idx);
+                if response.drag_started() {
+                    dragging_index = Some(new_idx);
+                }
                 changed = true;
             }
         } else if response.dragged() {

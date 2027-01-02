@@ -31,6 +31,10 @@ pub struct CompareState {
     pub right_id: Option<i64>,
     pub zoom: f32,
     pub pan: Vec2,
+    pub left_zoom: f32,
+    pub right_zoom: f32,
+    pub left_pan: Vec2,
+    pub right_pan: Vec2,
     pub sync_locked: bool,
     textures: HashMap<i64, TextureHandle>,
     loading: HashSet<i64>,
@@ -46,6 +50,10 @@ impl Default for CompareState {
             right_id: None,
             zoom: 1.0,
             pan: Vec2::ZERO,
+            left_zoom: 1.0,
+            right_zoom: 1.0,
+            left_pan: Vec2::ZERO,
+            right_pan: Vec2::ZERO,
             sync_locked: true,
             textures: HashMap::new(),
             loading: HashSet::new(),
@@ -60,6 +68,10 @@ impl CompareState {
     pub fn open_with(&mut self, ids: Vec<i64>, photos: &[PhotoRecord]) {
         self.zoom = 1.0;
         self.pan = Vec2::ZERO;
+        self.left_zoom = 1.0;
+        self.right_zoom = 1.0;
+        self.left_pan = Vec2::ZERO;
+        self.right_pan = Vec2::ZERO;
         if ids.len() >= 2 {
             self.left_id = Some(ids[0]);
             self.right_id = Some(ids[1]);
@@ -133,12 +145,19 @@ impl CompareState {
         let tx = self.tx.clone();
         thread::spawn(move || {
             let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                beam_media::generate_thumbnail_with_edits(&path, None, COMPARE_PREVIEW_MAX_EDGE)
-                    .ok()
-                    .map(|rgba| {
-                        let size = [rgba.width() as usize, rgba.height() as usize];
-                        ColorImage::from_rgba_unmultiplied(size, &rgba.into_raw())
-                    })
+                let edits = beam_core::sidecar::Sidecar::find_sidecar_for(&path)
+                    .and_then(|sc_path| beam_core::sidecar::Sidecar::load_from_file(&sc_path).ok())
+                    .map(|sc| sc.edit_stack);
+                beam_media::generate_thumbnail_with_edits(
+                    &path,
+                    edits.as_ref(),
+                    COMPARE_PREVIEW_MAX_EDGE,
+                )
+                .ok()
+                .map(|rgba| {
+                    let size = [rgba.width() as usize, rgba.height() as usize];
+                    ColorImage::from_rgba_unmultiplied(size, &rgba.into_raw())
+                })
             }));
             let image = res.ok().flatten();
             let _ = tx.send(DecodedPreview {
@@ -218,17 +237,42 @@ pub fn show_compare_view(
                     if ui.button(t!("compare_swap")).clicked() {
                         compare.swap();
                     }
-                    ui.checkbox(&mut compare.sync_locked, t!("compare_sync"));
+                    if ui
+                        .checkbox(&mut compare.sync_locked, t!("compare_sync"))
+                        .changed()
+                        && compare.sync_locked
+                    {
+                        // Adopt the left pane's view when re-locking to avoid a jump.
+                        compare.zoom = compare.left_zoom;
+                        compare.pan = compare.left_pan;
+                        compare.right_zoom = compare.left_zoom;
+                        compare.right_pan = compare.left_pan;
+                    }
                     ui.separator();
                     if ui.button("200%").clicked() {
                         compare.zoom = 2.0;
+                        compare.left_zoom = 2.0;
+                        compare.right_zoom = 2.0;
                     }
                     if ui.button(t!("compare_fit")).clicked() {
                         compare.zoom = 1.0;
                         compare.pan = Vec2::ZERO;
+                        compare.left_zoom = 1.0;
+                        compare.right_zoom = 1.0;
+                        compare.left_pan = Vec2::ZERO;
+                        compare.right_pan = Vec2::ZERO;
                     }
+                    let zoom_text = if compare.sync_locked {
+                        format!("{:.0}%", compare.zoom * 100.0)
+                    } else {
+                        format!(
+                            "{:.0}% / {:.0}%",
+                            compare.left_zoom * 100.0,
+                            compare.right_zoom * 100.0
+                        )
+                    };
                     ui.label(
-                        RichText::new(format!("{:.0}%", compare.zoom * 100.0))
+                        RichText::new(zoom_text)
                             .size(11.5)
                             .color(Color32::from_rgb(214, 168, 92)),
                     );
@@ -249,10 +293,13 @@ pub fn show_compare_view(
 
     ui.horizontal_top(|ui| {
         ui.spacing_mut().item_spacing.x = gap;
-        for (label_key, photo_opt) in [
+        for (idx, (label_key, photo_opt)) in [
             ("compare_select", left_photo.as_ref()),
             ("compare_candidate", right_photo.as_ref()),
-        ] {
+        ]
+        .into_iter()
+        .enumerate()
+        {
             egui::Frame::new()
                 .fill(Color32::from_rgb(14, 15, 19))
                 .stroke(Stroke::new(1.0, Color32::from_rgb(38, 41, 52)))
@@ -282,6 +329,14 @@ pub fn show_compare_view(
                     ui.painter()
                         .rect_filled(rect, 4.0, Color32::from_rgb(10, 11, 14));
 
+                    let (pane_zoom, pane_pan) = if compare.sync_locked {
+                        (&mut compare.zoom, &mut compare.pan)
+                    } else if idx == 0 {
+                        (&mut compare.left_zoom, &mut compare.left_pan)
+                    } else {
+                        (&mut compare.right_zoom, &mut compare.right_pan)
+                    };
+
                     if resp.hovered() {
                         let scroll_y: f32 = ui.input(|i| {
                             i.raw
@@ -295,23 +350,31 @@ pub fn show_compare_view(
                         });
                         if scroll_y.abs() > 0.01 {
                             let factor = (scroll_y * 0.003).clamp(-0.3, 0.3).exp();
-                            compare.zoom = (compare.zoom * factor).clamp(1.0, MAX_COMPARE_ZOOM);
-                            if compare.zoom <= 1.001 {
-                                compare.pan = Vec2::ZERO;
+                            *pane_zoom = (*pane_zoom * factor).clamp(1.0, MAX_COMPARE_ZOOM);
+                            if *pane_zoom <= 1.001 {
+                                *pane_pan = Vec2::ZERO;
                             }
                         }
                     }
-                    if resp.dragged() && compare.zoom > 1.001 {
-                        let delta = resp.drag_delta();
-                        compare.pan += delta;
+                    if resp.dragged() && *pane_zoom > 1.001 {
+                        *pane_pan += resp.drag_delta();
                     }
                     if resp.double_clicked() {
-                        if compare.zoom > 1.05 {
-                            compare.zoom = 1.0;
-                            compare.pan = Vec2::ZERO;
+                        if *pane_zoom > 1.05 {
+                            *pane_zoom = 1.0;
+                            *pane_pan = Vec2::ZERO;
                         } else {
-                            compare.zoom = 2.0;
+                            *pane_zoom = 2.0;
                         }
+                    }
+
+                    let draw_zoom = *pane_zoom;
+                    let draw_pan = *pane_pan;
+                    if compare.sync_locked {
+                        compare.left_zoom = draw_zoom;
+                        compare.right_zoom = draw_zoom;
+                        compare.left_pan = draw_pan;
+                        compare.right_pan = draw_pan;
                     }
 
                     let tex = compare.textures.get(&photo.id).or_else(|| {
@@ -325,13 +388,8 @@ pub fn show_compare_view(
                         let ts = tex.size_vec2();
                         let fit_scale =
                             (rect.width() / ts.x.max(1.0)).min(rect.height() / ts.y.max(1.0));
-                        let draw_size = ts * fit_scale * compare.zoom;
-                        let draw_center = rect.center()
-                            + if compare.sync_locked {
-                                compare.pan
-                            } else {
-                                Vec2::ZERO
-                            };
+                        let draw_size = ts * fit_scale * draw_zoom;
+                        let draw_center = rect.center() + draw_pan;
                         let img_rect = Rect::from_center_size(draw_center, draw_size);
                         ui.painter().with_clip_rect(rect).image(
                             tex.id(),

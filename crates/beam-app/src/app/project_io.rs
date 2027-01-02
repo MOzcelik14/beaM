@@ -431,6 +431,7 @@ impl BeamApp {
                 sidecar.edit_stack = self.edit_stack.clone();
                 sidecar.history = self.history.clone();
                 sidecar.history_index = self.history_index;
+                sidecar.snapshots = self.snapshots.clone();
                 if let Some(photo_id) = self.library_state.selected_photo_id {
                     if let Ok(Some(photo)) = self.library_db.get_photo(photo_id) {
                         sidecar.set_rating(photo.rating);

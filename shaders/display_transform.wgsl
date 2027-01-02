@@ -106,6 +106,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     }
 
     // 2. Straighten rotation around crop center in aspect-corrected isotropic space
+    let rot = u_geo.rotation % 360u;
     if (abs(u_geo.straighten_rad) > 0.00001) {
         var center = vec2<f32>(0.5, 0.5);
         if (u_geo.crop_enabled != 0u) {
@@ -114,7 +115,11 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
                 u_geo.crop_y + u_geo.crop_h * 0.5
             );
         }
-        let aspect = dims.x / max(dims.y, 1.0);
+        let aspect = select(
+            dims.x / max(dims.y, 1.0),
+            dims.y / max(dims.x, 1.0),
+            rot == 90u || rot == 270u
+        );
         let rad = -u_geo.straighten_rad;
         let cos_a = cos(rad);
         let sin_a = sin(rad);
@@ -136,7 +141,6 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     }
 
     // 4. 90-degree rotations
-    let rot = u_geo.rotation % 360u;
     if (rot == 90u) {
         uv = vec2<f32>(uv.y, 1.0 - uv.x);
     } else if (rot == 180u) {

@@ -127,39 +127,39 @@ Görüntü işleme hattı tamamen Rust ile yazılmıştır. RAW dosyaları haric
 #### Debian / Ubuntu (`.deb`)
 
 ```bash
-sudo dpkg -i beam_2027.1.0_amd64.deb
+sudo dpkg -i beam_2027.1.1_amd64.deb
 sudo apt-get install -f
 ```
 
 #### Fedora / RHEL / openSUSE (`.rpm`)
 
 ```bash
-sudo rpm -i beam-2027.1.0-1.x86_64.rpm
+sudo rpm -i beam-2027.1.1-1.x86_64.rpm
 ```
 
 #### Evrensel Taşınabilir Linux (`.AppImage`)
 
 ```bash
-chmod +x beaM-2027.1.0-x86_64.AppImage
-./beaM-2027.1.0-x86_64.AppImage
+chmod +x beaM-2027.1.1-x86_64.AppImage
+./beaM-2027.1.1-x86_64.AppImage
 ```
 
 #### Taşınabilir Linux Arşivi (`.tar.gz`)
 
 ```bash
-tar -xzf beam-v2027.1.0-linux-x86_64.tar.gz
-./beam-v2027.1.0-linux-x86_64/beam
+tar -xzf beam-v2027.1.1-linux-x86_64.tar.gz
+./beam-v2027.1.1-linux-x86_64/beam
 ```
 
 #### Windows (64-bit)
 
-- **Kurucu (Installer)**: `beaM-v2027.1.0-windows-x86_64-setup.exe` dosyasını indirip çalıştırın. Başlat Menüsü kısayolu, masaüstü simgesi, `.beam` proje ilişkilendirmesi ve kamera RAW dosya ilişkilendirmesi seçenekleri içerir.
-- **Taşınabilir (Portable)**: `beaM-v2027.1.0-windows-x86_64.zip` arşivini açıp `beam.exe` dosyasını doğrudan çalıştırın.
+- **Kurucu (Installer)**: `beaM-v2027.1.1-windows-x86_64-setup.exe` dosyasını indirip çalıştırın. Başlat Menüsü kısayolu, masaüstü simgesi, `.beam` proje ilişkilendirmesi ve kamera RAW dosya ilişkilendirmesi seçenekleri içerir.
+- **Taşınabilir (Portable)**: `beaM-v2027.1.1-windows-x86_64.zip` arşivini açıp `beam.exe` dosyasını doğrudan çalıştırın.
 
 #### macOS (Apple Silicon / arm64)
 
-- **Disk İmajı (`.dmg`)**: `beaM-v2027.1.0-macos-arm64.dmg` dosyasını indirip açın ve `beaM..app` paketini `/Applications` klasörüne sürükleyin.
-- **Taşınabilir Arşiv (`.tar.gz`)**: `beaM-v2027.1.0-macos-arm64.tar.gz` arşivini açıp `./beaM-v2027.1.0-macos-arm64/beam` komutunu çalıştırın.
+- **Disk İmajı (`.dmg`)**: `beaM-v2027.1.1-macos-arm64.dmg` dosyasını indirip açın ve `beaM..app` paketini `/Applications` klasörüne sürükleyin.
+- **Taşınabilir Arşiv (`.tar.gz`)**: `beaM-v2027.1.1-macos-arm64.tar.gz` arşivini açıp `./beaM-v2027.1.1-macos-arm64/beam` komutunu çalıştırın.
 
 ### Kaynaktan Derleme
 

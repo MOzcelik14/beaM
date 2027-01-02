@@ -502,246 +502,258 @@ impl BeamApp {
                     ui.separator();
                     ui.add_space(4.0);
 
-                    match self.settings_tab {
-                        SettingsTab::General => {
-                            ui.heading(t!("settings_general"));
-                            ui.separator();
-                            ui.add_space(4.0);
+                    egui::ScrollArea::vertical()
+                        .max_height(460.0)
+                        .show(ui, |ui| match self.settings_tab {
+                            SettingsTab::General => {
+                                ui.heading(t!("settings_general"));
+                                ui.separator();
+                                ui.add_space(4.0);
 
-                            ui.horizontal(|ui| {
-                                ui.label(t!("settings_language"));
-                                let mut current_lang = self.app_config.language;
-                                let prev_lang = current_lang;
-                                egui::ComboBox::from_id_salt("settings_lang_combo")
-                                    .selected_text(current_lang.display_name())
-                                    .show_ui(ui, |ui| {
-                                        for lang in [Language::En, Language::Tr] {
-                                            ui.selectable_value(
-                                                &mut current_lang,
-                                                lang,
-                                                lang.display_name(),
-                                            );
+                                ui.horizontal(|ui| {
+                                    ui.label(t!("settings_language"));
+                                    let mut current_lang = self.app_config.language;
+                                    let prev_lang = current_lang;
+                                    egui::ComboBox::from_id_salt("settings_lang_combo")
+                                        .selected_text(current_lang.display_name())
+                                        .show_ui(ui, |ui| {
+                                            for lang in [Language::En, Language::Tr] {
+                                                ui.selectable_value(
+                                                    &mut current_lang,
+                                                    lang,
+                                                    lang.display_name(),
+                                                );
+                                            }
+                                        });
+
+                                    if current_lang != prev_lang {
+                                        self.app_config.language = current_lang;
+                                        beam_core::set_language(current_lang);
+                                        if let Err(e) = self.app_config.save() {
+                                            log::warn!("Failed to save app config: {e}");
                                         }
-                                    });
-
-                                if current_lang != prev_lang {
-                                    self.app_config.language = current_lang;
-                                    beam_core::set_language(current_lang);
-                                    if let Err(e) = self.app_config.save() {
-                                        log::warn!("Failed to save app config: {e}");
+                                        ctx.request_repaint();
                                     }
-                                    ctx.request_repaint();
+                                });
+
+                                ui.add_space(12.0);
+                                ui.heading(t!("settings_storage"));
+                                ui.separator();
+                                ui.add_space(4.0);
+
+                                ui.label(RichText::new(t!("settings_catalog_path")).strong());
+                                let mut db_path = default_catalog_path().display().to_string();
+                                ui.add(
+                                    egui::TextEdit::singleline(&mut db_path)
+                                        .desired_width(380.0)
+                                        .interactive(false),
+                                );
+
+                                ui.add_space(4.0);
+                                ui.label(RichText::new(t!("settings_cache_path")).strong());
+                                let mut cache_path = self.thumbnail_cache_dir.display().to_string();
+                                ui.add(
+                                    egui::TextEdit::singleline(&mut cache_path)
+                                        .desired_width(380.0)
+                                        .interactive(false),
+                                );
+                            }
+                            SettingsTab::Shortcuts => {
+                                ui.heading(t!("settings_shortcuts_heading"));
+                                ui.separator();
+                                ui.add_space(4.0);
+
+                                ui.horizontal(|ui| {
+                                    ui.label(t!("settings_shortcut_profile"));
+                                    let prev_prof = self.app_config.shortcuts.profile;
+                                    let mut curr_prof = prev_prof;
+                                    egui::ComboBox::from_id_salt("shortcut_profile_combo")
+                                        .selected_text(curr_prof.display_name())
+                                        .show_ui(ui, |ui| {
+                                            ui.selectable_value(
+                                                &mut curr_prof,
+                                                ShortcutProfile::Default,
+                                                ShortcutProfile::Default.display_name(),
+                                            );
+                                            ui.selectable_value(
+                                                &mut curr_prof,
+                                                ShortcutProfile::Lightroom,
+                                                ShortcutProfile::Lightroom.display_name(),
+                                            );
+                                        });
+                                    if curr_prof != prev_prof {
+                                        self.app_config.shortcuts.profile = curr_prof;
+                                        let _ = self.app_config.save();
+                                    }
+                                });
+
+                                ui.add_space(8.0);
+                                let mut shortcuts_changed = false;
+                                if ui
+                                    .checkbox(
+                                        &mut self.app_config.shortcuts.number_keys_rate,
+                                        t!("settings_shortcut_ratings"),
+                                    )
+                                    .changed()
+                                {
+                                    shortcuts_changed = true;
                                 }
-                            });
+                                if ui
+                                    .checkbox(
+                                        &mut self.app_config.shortcuts.number_keys_label,
+                                        t!("settings_shortcut_labels"),
+                                    )
+                                    .changed()
+                                {
+                                    shortcuts_changed = true;
+                                }
+                                if ui
+                                    .checkbox(
+                                        &mut self.app_config.shortcuts.arrow_keys_navigate,
+                                        t!("settings_shortcut_nav"),
+                                    )
+                                    .changed()
+                                {
+                                    shortcuts_changed = true;
+                                }
+                                if ui
+                                    .checkbox(
+                                        &mut self.app_config.shortcuts.f_fullscreen,
+                                        t!("settings_shortcut_fullscreen"),
+                                    )
+                                    .changed()
+                                {
+                                    shortcuts_changed = true;
+                                }
+                                if ui
+                                    .checkbox(
+                                        &mut self.app_config.shortcuts.z_zoom,
+                                        t!("settings_shortcut_zoom"),
+                                    )
+                                    .changed()
+                                {
+                                    shortcuts_changed = true;
+                                }
+                                if ui
+                                    .checkbox(
+                                        &mut self.app_config.shortcuts.j_clipping,
+                                        t!("settings_shortcut_clipping"),
+                                    )
+                                    .changed()
+                                {
+                                    shortcuts_changed = true;
+                                }
 
-                            ui.add_space(12.0);
-                            ui.heading(t!("settings_storage"));
-                            ui.separator();
-                            ui.add_space(4.0);
-
-                            ui.label(RichText::new(t!("settings_catalog_path")).strong());
-                            let mut db_path = default_catalog_path().display().to_string();
-                            ui.add(
-                                egui::TextEdit::singleline(&mut db_path)
-                                    .desired_width(380.0)
-                                    .interactive(false),
-                            );
-
-                            ui.add_space(4.0);
-                            ui.label(RichText::new(t!("settings_cache_path")).strong());
-                            let mut cache_path = self.thumbnail_cache_dir.display().to_string();
-                            ui.add(
-                                egui::TextEdit::singleline(&mut cache_path)
-                                    .desired_width(380.0)
-                                    .interactive(false),
-                            );
-                        }
-                        SettingsTab::Shortcuts => {
-                            ui.heading(t!("settings_shortcuts_heading"));
-                            ui.separator();
-                            ui.add_space(4.0);
-
-                            ui.horizontal(|ui| {
-                                ui.label(t!("settings_shortcut_profile"));
-                                let prev_prof = self.app_config.shortcuts.profile;
-                                let mut curr_prof = prev_prof;
-                                egui::ComboBox::from_id_salt("shortcut_profile_combo")
-                                    .selected_text(curr_prof.display_name())
-                                    .show_ui(ui, |ui| {
-                                        ui.selectable_value(
-                                            &mut curr_prof,
-                                            ShortcutProfile::Default,
-                                            ShortcutProfile::Default.display_name(),
-                                        );
-                                        ui.selectable_value(
-                                            &mut curr_prof,
-                                            ShortcutProfile::Lightroom,
-                                            ShortcutProfile::Lightroom.display_name(),
-                                        );
-                                    });
-                                if curr_prof != prev_prof {
-                                    self.app_config.shortcuts.profile = curr_prof;
+                                if shortcuts_changed {
                                     let _ = self.app_config.save();
                                 }
-                            });
+                            }
+                            SettingsTab::Plugins => {
+                                ui.heading(t!("settings_plugins"));
+                                ui.separator();
+                                ui.add_space(4.0);
 
-                            ui.add_space(8.0);
-                            let mut shortcuts_changed = false;
-                            if ui
-                                .checkbox(
-                                    &mut self.app_config.shortcuts.number_keys_rate,
-                                    t!("settings_shortcut_ratings"),
-                                )
-                                .changed()
-                            {
-                                shortcuts_changed = true;
-                            }
-                            if ui
-                                .checkbox(
-                                    &mut self.app_config.shortcuts.number_keys_rate,
-                                    t!("settings_shortcut_labels"),
-                                )
-                                .changed()
-                            {
-                                shortcuts_changed = true;
-                            }
-                            if ui
-                                .checkbox(
-                                    &mut self.app_config.shortcuts.arrow_keys_navigate,
-                                    t!("settings_shortcut_nav"),
-                                )
-                                .changed()
-                            {
-                                shortcuts_changed = true;
-                            }
-                            if ui
-                                .checkbox(
-                                    &mut self.app_config.shortcuts.f_fullscreen,
-                                    t!("settings_shortcut_fullscreen"),
-                                )
-                                .changed()
-                            {
-                                shortcuts_changed = true;
-                            }
-                            if ui
-                                .checkbox(
-                                    &mut self.app_config.shortcuts.z_zoom,
-                                    t!("settings_shortcut_zoom"),
-                                )
-                                .changed()
-                            {
-                                shortcuts_changed = true;
-                            }
-                            if ui
-                                .checkbox(
-                                    &mut self.app_config.shortcuts.j_clipping,
-                                    t!("settings_shortcut_clipping"),
-                                )
-                                .changed()
-                            {
-                                shortcuts_changed = true;
-                            }
-
-                            if shortcuts_changed {
-                                let _ = self.app_config.save();
-                            }
-                        }
-                        SettingsTab::Plugins => {
-                            ui.heading(t!("settings_plugins"));
-                            ui.separator();
-                            ui.add_space(4.0);
-
-                            ui.horizontal(|ui| {
-                                if ui.button(t!("plugins_refresh")).clicked() {
-                                    self.plugins = beam_core::discover_plugins(
-                                        &beam_core::default_plugins_dir(),
-                                    );
-                                }
-                                if ui.button(t!("plugins_install_sample")).clicked() {
-                                    match beam_core::install_sample_plugin(
-                                        &beam_core::default_plugins_dir(),
-                                    ) {
-                                        Ok(p) => {
-                                            self.plugins = beam_core::discover_plugins(
-                                                &beam_core::default_plugins_dir(),
-                                            );
-                                            self.plugin_status =
-                                                Some(format!("Created {}", p.display()));
-                                        }
-                                        Err(e) => {
-                                            self.plugin_status = Some(e.to_string());
+                                ui.horizontal(|ui| {
+                                    if ui.button(t!("plugins_refresh")).clicked() {
+                                        self.plugins = beam_core::discover_plugins(
+                                            &beam_core::default_plugins_dir(),
+                                        );
+                                    }
+                                    if ui.button(t!("plugins_install_sample")).clicked() {
+                                        match beam_core::install_sample_plugin(
+                                            &beam_core::default_plugins_dir(),
+                                        ) {
+                                            Ok(p) => {
+                                                self.plugins = beam_core::discover_plugins(
+                                                    &beam_core::default_plugins_dir(),
+                                                );
+                                                self.plugin_status =
+                                                    Some(format!("Created {}", p.display()));
+                                            }
+                                            Err(e) => {
+                                                self.plugin_status = Some(e.to_string());
+                                            }
                                         }
                                     }
-                                }
-                            });
-                            ui.add_space(6.0);
+                                });
+                                ui.add_space(6.0);
 
-                            if self.plugins.is_empty() {
-                                ui.label(RichText::new(t!("plugins_none")).weak());
-                            } else {
-                                let plugins_snapshot = self.plugins.clone();
-                                for p in plugins_snapshot {
-                                    ui.group(|ui| {
-                                        ui.horizontal(|ui| {
-                                            ui.strong(&p.name);
-                                            ui.with_layout(
-                                                egui::Layout::right_to_left(egui::Align::Center),
-                                                |ui| {
-                                                    let can_run = self.current_path.is_some();
-                                                    if ui
-                                                        .add_enabled(
-                                                            can_run,
-                                                            egui::Button::new(t!("plugins_run")),
-                                                        )
-                                                        .clicked()
-                                                    {
-                                                        if let Some(img_path) = &self.current_path {
-                                                            let sc = beam_core::Sidecar::path_for(
-                                                                img_path,
-                                                            );
-                                                            let sc_opt = sc.exists().then_some(sc);
-                                                            if beam_core::is_manifest_trusted(
-                                                                &p,
-                                                                &self
-                                                                    .app_config
-                                                                    .approved_plugin_hashes,
-                                                            ) {
-                                                                self.launch_trusted_plugin(
-                                                                    ctx,
-                                                                    p.clone(),
-                                                                    img_path.clone(),
-                                                                    sc_opt,
-                                                                );
-                                                            } else {
-                                                                self.pending_plugin_approval =
-                                                                    Some((
+                                if self.plugins.is_empty() {
+                                    ui.label(RichText::new(t!("plugins_none")).weak());
+                                } else {
+                                    let plugins_snapshot = self.plugins.clone();
+                                    for p in plugins_snapshot {
+                                        ui.group(|ui| {
+                                            ui.horizontal(|ui| {
+                                                ui.strong(&p.name);
+                                                ui.with_layout(
+                                                    egui::Layout::right_to_left(
+                                                        egui::Align::Center,
+                                                    ),
+                                                    |ui| {
+                                                        let can_run = self.current_path.is_some();
+                                                        if ui
+                                                            .add_enabled(
+                                                                can_run,
+                                                                egui::Button::new(t!(
+                                                                    "plugins_run"
+                                                                )),
+                                                            )
+                                                            .clicked()
+                                                        {
+                                                            if let Some(img_path) =
+                                                                &self.current_path
+                                                            {
+                                                                let sc =
+                                                                    beam_core::Sidecar::path_for(
+                                                                        img_path,
+                                                                    );
+                                                                let sc_opt =
+                                                                    sc.exists().then_some(sc);
+                                                                if beam_core::is_manifest_trusted(
+                                                                    &p,
+                                                                    &self
+                                                                        .app_config
+                                                                        .approved_plugin_hashes,
+                                                                ) {
+                                                                    self.launch_trusted_plugin(
+                                                                        ctx,
                                                                         p.clone(),
                                                                         img_path.clone(),
                                                                         sc_opt,
-                                                                    ));
+                                                                    );
+                                                                } else {
+                                                                    self.pending_plugin_approval =
+                                                                        Some((
+                                                                            p.clone(),
+                                                                            img_path.clone(),
+                                                                            sc_opt,
+                                                                        ));
+                                                                }
                                                             }
                                                         }
-                                                    }
-                                                },
-                                            );
+                                                    },
+                                                );
+                                            });
+                                            if !p.description.is_empty() {
+                                                ui.label(
+                                                    RichText::new(&p.description).small().weak(),
+                                                );
+                                            }
                                         });
-                                        if !p.description.is_empty() {
-                                            ui.label(RichText::new(&p.description).small().weak());
-                                        }
-                                    });
+                                    }
+                                }
+
+                                if let Some(status) = &self.plugin_status {
+                                    ui.add_space(4.0);
+                                    ui.label(
+                                        RichText::new(status)
+                                            .small()
+                                            .color(Color32::from_rgb(130, 210, 170)),
+                                    );
                                 }
                             }
-
-                            if let Some(status) = &self.plugin_status {
-                                ui.add_space(4.0);
-                                ui.label(
-                                    RichText::new(status)
-                                        .small()
-                                        .color(Color32::from_rgb(130, 210, 170)),
-                                );
-                            }
-                        }
-                    }
+                        });
 
                     ui.add_space(16.0);
                     ui.separator();
@@ -809,6 +821,22 @@ impl BeamApp {
                     t!("preset_dialog_group_tone_curve"),
                 );
                 ui.checkbox(&mut self.new_preset_mask.hsl, t!("preset_dialog_group_hsl"));
+                ui.checkbox(
+                    &mut self.new_preset_mask.vibrance_saturation,
+                    t!("develop_vibrance_saturation"),
+                );
+                ui.checkbox(
+                    &mut self.new_preset_mask.vignette_grain,
+                    t!("develop_vignette_grain"),
+                );
+                ui.checkbox(
+                    &mut self.new_preset_mask.color_grading,
+                    t!("develop_color_grading"),
+                );
+                ui.checkbox(&mut self.new_preset_mask.detail, t!("develop_detail"));
+                ui.checkbox(&mut self.new_preset_mask.lut, t!("develop_lut"));
+                ui.checkbox(&mut self.new_preset_mask.masks, t!("develop_masks"));
+                ui.checkbox(&mut self.new_preset_mask.lens, t!("develop_lens"));
                 ui.checkbox(
                     &mut self.new_preset_mask.crop,
                     t!("preset_dialog_group_crop"),
@@ -889,6 +917,22 @@ impl BeamApp {
                     &mut self.copy_dialog_mask.hsl,
                     t!("preset_dialog_group_hsl"),
                 );
+                ui.checkbox(
+                    &mut self.copy_dialog_mask.vibrance_saturation,
+                    t!("develop_vibrance_saturation"),
+                );
+                ui.checkbox(
+                    &mut self.copy_dialog_mask.vignette_grain,
+                    t!("develop_vignette_grain"),
+                );
+                ui.checkbox(
+                    &mut self.copy_dialog_mask.color_grading,
+                    t!("develop_color_grading"),
+                );
+                ui.checkbox(&mut self.copy_dialog_mask.detail, t!("develop_detail"));
+                ui.checkbox(&mut self.copy_dialog_mask.lut, t!("develop_lut"));
+                ui.checkbox(&mut self.copy_dialog_mask.masks, t!("develop_masks"));
+                ui.checkbox(&mut self.copy_dialog_mask.lens, t!("develop_lens"));
                 ui.checkbox(
                     &mut self.copy_dialog_mask.crop,
                     t!("preset_dialog_group_crop"),
@@ -983,6 +1027,22 @@ impl BeamApp {
                     t!("preset_dialog_group_hsl"),
                 );
                 ui.checkbox(
+                    &mut self.sync_dialog_mask.vibrance_saturation,
+                    t!("develop_vibrance_saturation"),
+                );
+                ui.checkbox(
+                    &mut self.sync_dialog_mask.vignette_grain,
+                    t!("develop_vignette_grain"),
+                );
+                ui.checkbox(
+                    &mut self.sync_dialog_mask.color_grading,
+                    t!("develop_color_grading"),
+                );
+                ui.checkbox(&mut self.sync_dialog_mask.detail, t!("develop_detail"));
+                ui.checkbox(&mut self.sync_dialog_mask.lut, t!("develop_lut"));
+                ui.checkbox(&mut self.sync_dialog_mask.masks, t!("develop_masks"));
+                ui.checkbox(&mut self.sync_dialog_mask.lens, t!("develop_lens"));
+                ui.checkbox(
                     &mut self.sync_dialog_mask.crop,
                     t!("preset_dialog_group_crop"),
                 );
@@ -1029,16 +1089,16 @@ impl BeamApp {
                     };
 
                     preset.apply_to(&mut sidecar.edit_stack);
-                    sidecar.history.push(HistoryStep::new(
+                    sidecar.push_history_step(
                         t!("history_paste_settings"),
                         sidecar.edit_stack.clone(),
-                    ));
-                    sidecar.history_index = sidecar.history.len() - 1;
+                    );
 
                     if sidecar.save_to_file(&sidecar_p).is_ok() {
                         self.library_state.thumbnail_status.remove(&target_id);
                         let new_thumb_path =
                             beam_media::thumbnail_cache_path(&path, &self.thumbnail_cache_dir);
+                        let _ = std::fs::remove_file(&new_thumb_path);
                         let _ = self
                             .library_db
                             .update_thumbnail_path(target_id, &new_thumb_path.to_string_lossy());
